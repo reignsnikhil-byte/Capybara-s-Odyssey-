@@ -961,6 +961,8 @@
       const HI_SCORE_KEY = "capy_odyssey_hi_score_v1";
       const PLAYER_NAME_KEY = "capy_odyssey_player_name_v1";
       const ADMIN_KEY = "capy_nikhil_admin_v1";
+      const ADMIN_CFG_KEY = "capy_nikhil_level_configs_v1";
+      const ADMIN_FLAGS_KEY = "capy_nikhil_admin_flags_v1";
       const FEEDBACK_KEY = "capy_nikhil_feedback_v1";
       const FEEDBACK_SEEN_KEY = "capy_nikhil_feedback_seen_v1";
 
@@ -995,10 +997,71 @@
         };
       }
 
+      function saveLevelConfigs() {
+        try {
+          localStorage.setItem(ADMIN_CFG_KEY, JSON.stringify(levelConfigs));
+        } catch (_) {}
+      }
+
+      function loadSavedAdminFlags() {
+        try {
+          const raw = localStorage.getItem(ADMIN_FLAGS_KEY);
+          const parsed = raw ? JSON.parse(raw) : null;
+          return {
+            endlessMode: parsed && typeof parsed.endlessMode === "boolean" ? parsed.endlessMode : true,
+            invincible: parsed && typeof parsed.invincible === "boolean" ? parsed.invincible : false
+          };
+        } catch (_) {
+          return { endlessMode: true, invincible: false };
+        }
+      }
+
+      function saveAdminFlags(endlessMode, invincible) {
+        try {
+          localStorage.setItem(ADMIN_FLAGS_KEY, JSON.stringify({
+            endlessMode: Boolean(endlessMode),
+            invincible: Boolean(invincible)
+          }));
+        } catch (_) {}
+      }
+
       const levelConfigs = {};
       for (let l = 1; l <= 10; l++) {
         levelConfigs[l] = createDefaultLevelConfig(l);
       }
+
+      function loadLevelConfigs() {
+        try {
+          const raw = localStorage.getItem(ADMIN_CFG_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object") return;
+          for (let l = 1; l <= 10; l++) {
+            const savedItem = parsed[l] || parsed[String(l)];
+            if (!savedItem || typeof savedItem !== "object") continue;
+            const def = createDefaultLevelConfig(l);
+            const diff = Object.prototype.hasOwnProperty.call(DIFFICULTY_PRESETS, savedItem.difficulty)
+              ? savedItem.difficulty
+              : def.difficulty;
+            const quotaNum = parseInt(savedItem.quotaPct, 10);
+            const quotaPct = Number.isFinite(quotaNum) ? Math.max(20, Math.min(90, quotaNum)) : def.quotaPct;
+            const speedNum = parseFloat(savedItem.speedMult);
+            const speedMult = Number.isFinite(speedNum) ? Math.max(0.5, Math.min(2.2, speedNum)) : def.speedMult;
+            const paxNum = parseInt(savedItem.passengerTarget, 10);
+            const passengerTarget = Number.isFinite(paxNum) ? Math.max(1, Math.min(25, paxNum)) : def.passengerTarget;
+            const predators = normalizeLevelPredators(l, savedItem.predators);
+            levelConfigs[l] = {
+              difficulty: diff,
+              quotaPct,
+              speedMult,
+              passengerTarget,
+              predators
+            };
+          }
+        } catch (_) {}
+      }
+
+      loadLevelConfigs();
 
       function getLevelCfg(lvl) {
         const clamped = Math.max(1, Math.min(10, lvl));
@@ -1159,6 +1222,8 @@
         updateHud();
       }
 
+      const initialAdminFlags = loadSavedAdminFlags();
+
       const state = {
         mode: "landing", // "landing" | "playing" | "gameover"
         playerName: loadSavedPlayerName(),
@@ -1173,7 +1238,7 @@
         lives: 3,
         maxLives: 3,
         invulnTimer: 0,
-        invincible: false,
+        invincible: initialAdminFlags.invincible,
         highTide: false,
         tideTimer: 0,
         wavePhase: 0,
@@ -1190,7 +1255,7 @@
           diveDepth: 0,
           riders: []
         },
-        endlessMode: true,
+        endlessMode: initialAdminFlags.endlessMode,
         riverEntities: [],
         particles: []
       };
@@ -1574,10 +1639,6 @@
 
       function triggerJump() {
         if (state.mode !== "playing") return;
-
-        if (state.invulnTimer > 0) {
-          state.invulnTimer = Math.max(0, state.invulnTimer - dt);
-        }
         if (state.capy.submerged) {
           state.diveHeld = false;
           state.capy.submerged = false;
@@ -2064,6 +2125,7 @@
         cfg.difficulty = admDiff.value;
         const preset = DIFFICULTY_PRESETS[cfg.difficulty] || DIFFICULTY_PRESETS.normal;
         valDiff.textContent = preset.label;
+        saveLevelConfigs();
       });
 
       admQuota.addEventListener("input", () => {
@@ -2072,6 +2134,7 @@
         const pct = parseInt(admQuota.value, 10);
         cfg.quotaPct = pct;
         valQuota.textContent = `${pct}%`;
+        saveLevelConfigs();
         if (targetLvl === state.level) {
           recalculateQuotaForLevel(state.level);
           updateHud();
@@ -2083,6 +2146,7 @@
         const cfg = getLevelCfg(targetLvl);
         cfg.speedMult = parseFloat(admSpeed.value);
         valSpeed.textContent = `${cfg.speedMult.toFixed(1)}x`;
+        saveLevelConfigs();
       });
 
       admPassengers.addEventListener("input", () => {
@@ -2091,6 +2155,7 @@
         const count = parseInt(admPassengers.value, 10);
         cfg.passengerTarget = count;
         valPassengers.textContent = String(count);
+        saveLevelConfigs();
         if (targetLvl === state.level) {
           state.queuedPassengersToAdd = count;
           state.levelLength = 2500 + (state.level - 1) * 450 + Math.max(0, count - 8) * 120;
@@ -2135,6 +2200,7 @@
       admInvincible.addEventListener("click", () => {
         state.invincible = !state.invincible;
         admInvincible.textContent = state.invincible ? "GOD: ON" : "GOD: OFF";
+        saveAdminFlags(state.endlessMode, state.invincible);
       });
 
       admNextLvl.addEventListener("click", () => {
@@ -2168,14 +2234,17 @@
         } else {
           cfg.predators = [...current, key];
         }
+        saveLevelConfigs();
         syncPredatorPickerUI(targetLvl);
       });
 
       admResetCfg.addEventListener("click", () => {
         const targetLvl = parseInt(admCfgLevel.value, 10);
         levelConfigs[targetLvl] = createDefaultLevelConfig(targetLvl);
+        saveLevelConfigs();
         state.invincible = false;
         admInvincible.textContent = "GOD: OFF";
+        saveAdminFlags(state.endlessMode, state.invincible);
         syncAdminInputsToConfig(targetLvl);
         if (targetLvl === state.level && state.mode === "playing") {
           setupLevel(targetLvl, true);
@@ -2191,6 +2260,8 @@
           cfg.speedMult = parseFloat(admSpeed.value);
           cfg.passengerTarget = parseInt(admPassengers.value, 10);
           cfg.predators = normalizeLevelPredators(targetLvl, cfg.predators);
+          saveLevelConfigs();
+          saveAdminFlags(state.endlessMode, state.invincible);
           if (targetLvl === state.level) {
             recalculateQuotaForLevel(state.level);
             updateHud();
@@ -2461,11 +2532,18 @@
         admEndless.addEventListener("click", () => {
           state.endlessMode = !state.endlessMode;
           admEndless.textContent = state.endlessMode ? "ENDLESS: ON" : "ENDLESS: OFF";
+          saveAdminFlags(state.endlessMode, state.invincible);
           showTempBanner(state.endlessMode ? "NEVER-ENDING LEVELS: ON" : "10-LEVEL CAP: ON");
         });
       }
 
       // Init
+      if (admEndless) {
+        admEndless.textContent = state.endlessMode ? "ENDLESS: ON" : "ENDLESS: OFF";
+      }
+      if (admInvincible) {
+        admInvincible.textContent = state.invincible ? "GOD: ON" : "GOD: OFF";
+      }
       initAdminAccess();
       renderFeedbackInbox();
       resizeCanvas();
