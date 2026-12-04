@@ -1726,73 +1726,20 @@
 
       function triggerJump() {
         if (state.mode === "bank_reached") {
+          openBankWinPopup();
+          return;
+        }
+
+        if (state.mode === "bank_reached") {
           state.bankWinTimer += dt;
           const bankW = 120;
           const bankX = Math.round(viewW + 10 - (bankW + 76));
           const bankTopY = Math.round(waterY - 28);
           const standX = bankX + 34;
           const standY = bankTopY - 14;
-          // Smoothly walk onto the Jungle Bank shore and celebrate
-          state.capy.x += (standX - state.capy.x) * Math.min(1, dt * 6);
-          const hop = Math.abs(Math.sin(state.bankWinTimer * 5.5)) * 5;
-          state.capy.y += (standY - hop - state.capy.y) * Math.min(1, dt * 10);
-
-          if (Math.random() < dt * 2.4) {
-            addBurst(
-              standX + randomInt(-22, 26),
-              standY - randomInt(22, 42),
-              Math.random() < 0.5 ? "★" : "WIN!"
-            );
-          }
-
-          if (state.bankWinTimer >= 1.15 && !state.bankPopupShown) {
-            state.bankPopupShown = true;
-            const isFinalLevel = !state.endlessMode && state.level >= 10;
-            const nextLvl = state.endlessMode ? state.level + 1 : Math.min(10, state.level + 1);
-            if (prizePixelCanvas) {
-              prizePixelCanvas.style.display = isFinalLevel ? "block" : "none";
-              if (isFinalLevel) {
-                const pc = prizePixelCanvas.getContext("2d");
-                pc.clearRect(0, 0, prizePixelCanvas.width, prizePixelCanvas.height);
-                const wm = SPRITES.watermelon;
-                const cp = SPRITES.capybara;
-                const tr = SPRITES.trophy;
-                const wmX = 26;
-                const wmY = 54;
-                drawPixelMatrix(pc, wm, wmX, wmY, 3, false);
-                drawPixelMatrix(pc, cp, wmX + 12, wmY - 24, 3, false);
-                drawPixelMatrix(pc, tr, wmX + 62, wmY - 26, 2.6, false);
-              }
-            }
-            if (levelwonTitle) {
-              levelwonTitle.textContent = isFinalLevel
-                ? "ULTIMATE PRIZE UNLOCKED!"
-                : `LEVEL ${state.level} WON!`;
-            }
-            if (levelwonSummary) {
-              if (isFinalLevel) {
-                levelwonSummary.innerHTML = `
-                  <div>Capybara is sitting on a <strong>Watermelon</strong> holding the <strong>Trophy</strong>!</div>
-                  <div>Final Level Score: <strong>${state.collectedPoints} / ${state.minQuota}</strong></div>
-                  <div>Play again from <strong>Level 1</strong>?</div>
-                `;
-              } else {
-                levelwonSummary.innerHTML = `
-                  <div>Capybara reached the <strong>Jungle Bank</strong> with the Trophy!</div>
-                  <div>Points Earned: <strong>${state.collectedPoints} / ${state.minQuota}</strong></div>
-                  <div>Ready for <strong>Level ${nextLvl}</strong>?</div>
-                `;
-              }
-            }
-            if (btnNextLevelPopup) {
-              btnNextLevelPopup.textContent = isFinalLevel
-                ? "PLAY AGAIN (LEVEL 1) →"
-                : `START LEVEL ${nextLvl} →`;
-            }
-            if (levelwonOverlay) {
-              levelwonOverlay.classList.add("show");
-            }
-          }
+          state.capy.x += (standX - state.capy.x) * Math.min(1, dt * 10);
+          state.capy.y += (standY - state.capy.y) * Math.min(1, dt * 12);
+          openBankWinPopup();
           return;
         }
 
@@ -2089,6 +2036,7 @@
             addBurst(state.capy.x + 12, state.capy.y - 24, "🏆 TROPHY!");
             banner.textContent = `JUNGLE BANK REACHED!`;
             banner.classList.add("show");
+            openBankWinPopup();
           } else {
             gameOver("Reached the jungle bank below the required point quota!");
           }
@@ -2288,6 +2236,66 @@
         requestAnimationFrame(loop);
       }
 
+      function openBankWinPopup() {
+        if (state.bankPopupShown) return;
+        state.bankPopupShown = true;
+        const isFinalLevel = !state.endlessMode && state.level >= 10;
+        const nextLvl = state.endlessMode ? state.level + 1 : Math.min(10, state.level + 1);
+        if (prizePixelCanvas) {
+          prizePixelCanvas.style.display = isFinalLevel ? "block" : "none";
+          if (isFinalLevel) {
+            const pc = prizePixelCanvas.getContext("2d");
+            pc.clearRect(0, 0, prizePixelCanvas.width, prizePixelCanvas.height);
+            const wm = SPRITES.watermelon;
+            const cp = SPRITES.capybara;
+            const tr = SPRITES.trophy;
+            const wmX = 26;
+            const wmY = 54;
+            drawPixelMatrix(pc, wm, wmX, wmY, 3, false);
+            drawPixelMatrix(pc, cp, wmX + 12, wmY - 24, 3, false);
+            drawPixelMatrix(pc, tr, wmX + 62, wmY - 26, 2.6, false);
+          }
+        }
+        if (levelwonTitle) {
+          levelwonTitle.textContent = isFinalLevel
+            ? "ULTIMATE PRIZE UNLOCKED!"
+            : `LEVEL ${state.level} WON!`;
+        }
+        if (levelwonSummary) {
+          if (isFinalLevel) {
+            levelwonSummary.innerHTML = `
+              <div>Capybara is sitting on a <strong>Watermelon</strong> holding the <strong>Trophy</strong>!</div>
+              <div>Final Level Score: <strong>${state.collectedPoints} / ${state.minQuota}</strong></div>
+              <div>Click below to play again from <strong>Level 1</strong>.</div>
+            `;
+          } else {
+            levelwonSummary.innerHTML = `
+              <div>Capybara reached the <strong>Jungle Bank</strong> with the Trophy!</div>
+              <div>Points Earned: <strong>${state.collectedPoints} / ${state.minQuota}</strong></div>
+              <div>Click to enter <strong>Level ${nextLvl}</strong>.</div>
+            `;
+          }
+        }
+        if (btnNextLevelPopup) {
+          btnNextLevelPopup.textContent = isFinalLevel
+            ? "PLAY AGAIN (LEVEL 1) →"
+            : `ENTER LEVEL ${nextLvl} →`;
+        }
+        if (levelwonOverlay) {
+          levelwonOverlay.classList.add("show");
+        }
+      }
+
+      function enterNextLevelFromPopup() {
+        if (levelwonOverlay) levelwonOverlay.classList.remove("show");
+        state.mode = "playing";
+        if (!state.endlessMode && state.level >= 10) {
+          setupLevel(1, true);
+        } else {
+          advanceLevel();
+        }
+      }
+
       function startNewGame() {
         syncPlayerNameFromInput();
         resizeCanvas();
@@ -2301,15 +2309,23 @@
       btnStart.addEventListener("click", startNewGame);
       btnRestart.addEventListener("click", startNewGame);
       if (btnNextLevelPopup) {
-        btnNextLevelPopup.addEventListener("click", () => {
-          if (levelwonOverlay) levelwonOverlay.classList.remove("show");
-          state.mode = "playing";
-          if (!state.endlessMode && state.level >= 10) {
-            setupLevel(1, true);
-          } else {
-            advanceLevel();
-          }
+        btnNextLevelPopup.addEventListener("click", (e) => {
+          e.stopPropagation();
+          enterNextLevelFromPopup();
         });
+      }
+      if (levelwonOverlay) {
+        levelwonOverlay.addEventListener("click", () => {
+          enterNextLevelFromPopup();
+        });
+        const wonCard = levelwonOverlay.querySelector(".levelwon-card");
+        if (wonCard) {
+          wonCard.addEventListener("click", (e) => {
+            if (e.target === btnNextLevelPopup) return;
+            e.stopPropagation();
+            enterNextLevelFromPopup();
+          });
+        }
       }
 
       btnRules.addEventListener("click", () => {
