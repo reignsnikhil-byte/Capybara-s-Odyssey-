@@ -1738,6 +1738,9 @@
 
       function update(dt) {
         state.wavePhase += dt * 4.2;
+        if (state.invulnTimer > 0) {
+          state.invulnTimer = Math.max(0, state.invulnTimer - dt);
+        }
         if (state.swimStrokeTimer > 0) {
           state.swimStrokeTimer = Math.max(0, state.swimStrokeTimer - dt);
         }
@@ -2008,10 +2011,13 @@
         const px = 3;
         const capyDrawX = Math.round(state.capy.x - (capyMatrix[0].length * px) / 2);
         const capyDrawY = Math.round(state.capy.y - (capyMatrix.length * px) / 2);
-        const blinkSkip = state.invulnTimer > 0 && Math.floor(state.invulnTimer * 16) % 2 === 0;
-        if (!blinkSkip) {
-          drawPixelMatrix(ctx, capyMatrix, capyDrawX, capyDrawY, px, false);
+        const hitFlash = state.invulnTimer > 0 && Math.floor(state.invulnTimer * 16) % 2 === 0;
+        ctx.save();
+        if (hitFlash) {
+          ctx.globalAlpha = 0.55;
         }
+        drawPixelMatrix(ctx, capyMatrix, capyDrawX, capyDrawY, px, false);
+        ctx.restore();
 
         if (!state.capy.jumping) {
           ctx.strokeStyle = "#262626";
