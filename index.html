@@ -1231,7 +1231,7 @@
       const initialAdminFlags = loadSavedAdminFlags();
 
       const state = {
-        mode: "landing", // "landing" | "playing" | "gameover"
+        mode: "landing", // "landing" | "playing" | "bank_reached" | "gameover"
         playerName: loadSavedPlayerName(),
         level: 1,
         highScore: loadSavedHiScore(),
@@ -1643,6 +1643,10 @@
       }
 
       function triggerJump() {
+        if (state.mode === "bank_reached") {
+          advanceLevel();
+          return;
+        }
         if (state.mode !== "playing") return;
         if (state.capy.submerged) {
           state.diveHeld = false;
@@ -1922,9 +1926,15 @@
         }
 
         if (state.distance >= state.levelLength) {
+          state.distance = state.levelLength;
           updateHud();
+          setDiving(false);
           if (state.collectedPoints >= state.minQuota) {
-            advanceLevel();
+            state.mode = "bank_reached";
+            playTone(660, 0.12, "square", 0.06);
+            setTimeout(() => playTone(880, 0.14, "square", 0.06), 90);
+            banner.textContent = `JUNGLE BANK REACHED! (${state.collectedPoints}/${state.minQuota} PTS)`;
+            banner.classList.add("show");
           } else {
             gameOver("Reached the jungle bank below the required point quota!");
           }
@@ -1955,19 +1965,21 @@
         ctx.textAlign = "right";
         ctx.fillText(`${ms.name} → BANK`, barX + barW, barY - 3);
 
-        // Draw Jungle Bank shoreline approaching on the right when near end of level
-        const bankApproachWindow = 0.24;
-        if (prog >= 1 - bankApproachWindow) {
-          const approachT = Math.max(0, Math.min(1, (prog - (1 - bankApproachWindow)) / bankApproachWindow));
-          const bankW = 92;
-          const bankX = Math.round(viewW + 10 - approachT * (bankW + 46));
-          const bankTopY = Math.round(waterY - 26);
+        // Draw Jungle Bank shoreline approaching on the right or docked at finish
+        const bankApproachWindow = 0.35;
+        if (state.mode === "bank_reached" || prog >= 1 - bankApproachWindow) {
+          const approachT = state.mode === "bank_reached"
+            ? 1
+            : Math.max(0, Math.min(1, (prog - (1 - bankApproachWindow)) / bankApproachWindow));
+          const bankW = 120;
+          const bankX = Math.round(viewW + 10 - approachT * (bankW + 76));
+          const bankTopY = Math.round(waterY - 28);
           const bankH = Math.round(viewH - bankTopY);
 
           ctx.save();
           // Jungle bank land mass
           ctx.fillStyle = "#ECECEC";
-          ctx.fillRect(bankX, bankTopY, bankW + 50, bankH);
+          ctx.fillRect(bankX, bankTopY, bankW + 80, bankH);
           ctx.strokeStyle = "#262626";
           ctx.lineWidth = 2;
           ctx.beginPath();
@@ -1977,16 +1989,33 @@
 
           // Minimalist jungle tufts / trees along the bank
           ctx.fillStyle = "#262626";
-          for (let tx = bankX + 14; tx < viewW - 10; tx += 26) {
+          for (let tx = bankX + 14; tx < viewW - 8; tx += 24) {
             ctx.fillRect(tx, bankTopY - 12, 3, 12);
             ctx.fillRect(tx - 5, bankTopY - 16, 13, 5);
             ctx.fillRect(tx - 2, bankTopY - 20, 7, 4);
           }
 
           // Bank label sign
-          ctx.font = "bold 10px monospace";
+          ctx.font = "bold 11px monospace";
           ctx.textAlign = "center";
-          ctx.fillText("JUNGLE BANK", bankX + 36, bankTopY + 14);
+          ctx.fillText("JUNGLE BANK", bankX + 46, bankTopY + 14);
+
+          if (state.mode === "bank_reached") {
+            const boxW = Math.min(310, viewW - 40);
+            const boxH = 64;
+            const boxX = Math.round((viewW - boxW) / 2);
+            const boxY = Math.max(36, Math.round(waterY - 115));
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fillRect(boxX, boxY, boxW, boxH);
+            ctx.strokeStyle = "#262626";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(boxX, boxY, boxW, boxH);
+            ctx.fillStyle = "#262626";
+            ctx.font = "bold 13px monospace";
+            ctx.fillText(`JUNGLE BANK REACHED! (${state.collectedPoints}/${state.minQuota} PTS)`, viewW / 2, boxY + 24);
+            ctx.font = "bold 11px monospace";
+            ctx.fillText("TAP / JUMP / SPACE → NEXT LEVEL", viewW / 2, boxY + 46);
+          }
           ctx.restore();
         }
 
@@ -2396,6 +2425,10 @@
       bindDiveButton(btnDive);
 
       function handleRiverTap(clientY) {
+        if (state.mode === "bank_reached") {
+          advanceLevel();
+          return;
+        }
         if (state.mode !== "playing") return;
         const rect = canvas.getBoundingClientRect();
         const tapY = clientY - rect.top;
@@ -2410,6 +2443,12 @@
 
       let canvasTouchAt = 0;
       canvas.addEventListener("touchstart", (e) => {
+        if (state.mode === "bank_reached") {
+          e.preventDefault();
+          canvasTouchAt = Date.now();
+          advanceLevel();
+          return;
+        }
         if (state.mode !== "playing") return;
         e.preventDefault();
         canvasTouchAt = Date.now();
