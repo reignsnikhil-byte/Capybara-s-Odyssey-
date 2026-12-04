@@ -803,8 +803,8 @@
       </div>
 
       <div class="admin-row">
-        <label for="adm-quota"><span>Point Quota %</span><span id="val-quota">60%</span></label>
-        <input id="adm-quota" type="range" min="20" max="90" step="5" value="60" />
+        <label for="adm-quota"><span>Points to Win Level</span><span id="val-quota">120 PTS</span></label>
+        <input id="adm-quota" type="number" min="1" step="1" value="120" placeholder="Enter any points..." style="width:100%;padding:5px 6px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit;font-size:12px;font-weight:700;user-select:text;-webkit-user-select:text;" />
       </div>
 
       <div class="admin-row">
@@ -988,9 +988,12 @@
       }
 
       function createDefaultLevelConfig(lvl) {
+        const milestone = getMilestoneInfo(lvl);
+        const defaultPts = Math.max(20, Math.round((6 + lvl * 2) * 23 * 0.6 * milestone.quotaBoost));
         return {
           difficulty: "normal",
           quotaPct: 60,
+          customWinPoints: defaultPts,
           speedMult: 1.0,
           passengerTarget: 6 + lvl * 2,
           predators: getDefaultPredatorsForLevel(lvl)
@@ -1044,7 +1047,9 @@
               ? savedItem.difficulty
               : def.difficulty;
             const quotaNum = parseInt(savedItem.quotaPct, 10);
-            const quotaPct = Number.isFinite(quotaNum) ? Math.max(20, Math.min(90, quotaNum)) : def.quotaPct;
+            const quotaPct = Number.isFinite(quotaNum) ? Math.max(1, quotaNum) : def.quotaPct;
+            const winPtsNum = parseInt(savedItem.customWinPoints, 10);
+            const customWinPoints = Number.isFinite(winPtsNum) && winPtsNum >= 1 ? winPtsNum : def.customWinPoints;
             const speedNum = parseFloat(savedItem.speedMult);
             const speedMult = Number.isFinite(speedNum) ? Math.max(0.5, Math.min(2.2, speedNum)) : def.speedMult;
             const paxNum = parseInt(savedItem.passengerTarget, 10);
@@ -1053,6 +1058,7 @@
             levelConfigs[l] = {
               difficulty: diff,
               quotaPct,
+              customWinPoints,
               speedMult,
               passengerTarget,
               predators
@@ -1422,13 +1428,8 @@
 
       function recalculateQuotaForLevel(lvl) {
         const cfg = getLevelCfg(lvl);
-        const milestone = getMilestoneInfo(lvl);
-        const totalPassengers = Math.max(1, cfg.passengerTarget + state.queuedPassengersToAdd);
-        const avgPts = 23;
-        state.minQuota = Math.max(
-          20,
-          Math.round(totalPassengers * avgPts * (cfg.quotaPct / 100) * milestone.quotaBoost)
-        );
+        const pts = parseInt(cfg.customWinPoints, 10);
+        state.minQuota = Number.isFinite(pts) && pts >= 1 ? pts : 100;
       }
 
       function renderPredatorIcons() {
@@ -1480,8 +1481,12 @@
         valCfgLvl.textContent = `LVL ${clamped}`;
         admDiff.value = cfg.difficulty;
         valDiff.textContent = preset.label;
-        admQuota.value = String(cfg.quotaPct);
-        valQuota.textContent = `${cfg.quotaPct}%`;
+        const winPts = Number.isFinite(parseInt(cfg.customWinPoints, 10)) && parseInt(cfg.customWinPoints, 10) >= 1
+          ? parseInt(cfg.customWinPoints, 10)
+          : 100;
+        cfg.customWinPoints = winPts;
+        admQuota.value = String(winPts);
+        valQuota.textContent = `${winPts} PTS`;
         admSpeed.value = cfg.speedMult.toFixed(1);
         valSpeed.textContent = `${cfg.speedMult.toFixed(1)}x`;
         admPassengers.value = String(cfg.passengerTarget);
@@ -1933,14 +1938,57 @@
 
         const prog = Math.min(1, state.distance / Math.max(1, state.levelLength));
         const ms = getMilestoneInfo(state.level);
+        const barX = 20;
+        const barY = 14;
+        const barW = viewW - 40;
         ctx.fillStyle = "#DCDCDC";
-        ctx.fillRect(20, 14, viewW - 40, 4);
+        ctx.fillRect(barX, barY, barW, 4);
         ctx.fillStyle = "#262626";
-        ctx.fillRect(20, 14, (viewW - 40) * prog, 4);
+        ctx.fillRect(barX, barY, barW * prog, 4);
+        // Goal / Jungle Bank marker at end of progress bar
+        ctx.fillRect(barX + barW - 2, barY - 3, 2, 10);
         ctx.fillStyle = "#6E6E6E";
         ctx.font = "bold 10px monospace";
+        ctx.textAlign = "left";
+        const quotaMet = state.collectedPoints >= state.minQuota;
+        ctx.fillText(quotaMet ? "BANK READY ✓" : `NEED ${state.minQuota} PTS`, barX, barY - 3);
         ctx.textAlign = "right";
-        ctx.fillText(ms.name, viewW - 20, 11);
+        ctx.fillText(`${ms.name} → BANK`, barX + barW, barY - 3);
+
+        // Draw Jungle Bank shoreline approaching on the right when near end of level
+        const bankApproachWindow = 0.24;
+        if (prog >= 1 - bankApproachWindow) {
+          const approachT = Math.max(0, Math.min(1, (prog - (1 - bankApproachWindow)) / bankApproachWindow));
+          const bankW = 92;
+          const bankX = Math.round(viewW + 10 - approachT * (bankW + 46));
+          const bankTopY = Math.round(waterY - 26);
+          const bankH = Math.round(viewH - bankTopY);
+
+          ctx.save();
+          // Jungle bank land mass
+          ctx.fillStyle = "#ECECEC";
+          ctx.fillRect(bankX, bankTopY, bankW + 50, bankH);
+          ctx.strokeStyle = "#262626";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(bankX, bankTopY);
+          ctx.lineTo(viewW + 20, bankTopY);
+          ctx.stroke();
+
+          // Minimalist jungle tufts / trees along the bank
+          ctx.fillStyle = "#262626";
+          for (let tx = bankX + 14; tx < viewW - 10; tx += 26) {
+            ctx.fillRect(tx, bankTopY - 12, 3, 12);
+            ctx.fillRect(tx - 5, bankTopY - 16, 13, 5);
+            ctx.fillRect(tx - 2, bankTopY - 20, 7, 4);
+          }
+
+          // Bank label sign
+          ctx.font = "bold 10px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText("JUNGLE BANK", bankX + 36, bankTopY + 14);
+          ctx.restore();
+        }
 
         ctx.strokeStyle = "#262626";
         ctx.lineWidth = 2;
@@ -2134,12 +2182,18 @@
         saveLevelConfigs();
       });
 
+      admQuota.addEventListener("keydown", (e) => e.stopPropagation());
       admQuota.addEventListener("input", () => {
         const targetLvl = parseInt(admCfgLevel.value, 10);
         const cfg = getLevelCfg(targetLvl);
-        const pct = parseInt(admQuota.value, 10);
-        cfg.quotaPct = pct;
-        valQuota.textContent = `${pct}%`;
+        const rawVal = admQuota.value.trim();
+        if (rawVal === "") {
+          valQuota.textContent = "ANY PTS";
+          return;
+        }
+        const pts = Math.max(1, parseInt(rawVal, 10) || 1);
+        cfg.customWinPoints = pts;
+        valQuota.textContent = `${pts} PTS`;
         saveLevelConfigs();
         if (targetLvl === state.level) {
           recalculateQuotaForLevel(state.level);
@@ -2262,7 +2316,10 @@
           const targetLvl = parseInt(admCfgLevel.value, 10);
           const cfg = getLevelCfg(targetLvl);
           cfg.difficulty = admDiff.value;
-          cfg.quotaPct = parseInt(admQuota.value, 10);
+          const donePts = parseInt(admQuota.value, 10);
+          if (Number.isFinite(donePts) && donePts >= 1) {
+            cfg.customWinPoints = donePts;
+          }
           cfg.speedMult = parseFloat(admSpeed.value);
           cfg.passengerTarget = parseInt(admPassengers.value, 10);
           cfg.predators = normalizeLevelPredators(targetLvl, cfg.predators);
