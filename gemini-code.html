@@ -1,0 +1,2645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Capybara’s Odyssey — Created by Nikhil</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    :root {
+      --bg: #F7F7F7;
+      --ink: #262626;
+      --muted: #6E6E6E;
+      --line: #262626;
+      --soft: #ECECEC;
+      --panel: #FFFFFF;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+    }
+
+    /* Top Minimalist HUD */
+    #hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-bottom: 2px solid var(--line);
+      background: var(--bg);
+      z-index: 10;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-main {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .hud-hearts-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+
+    .hearts-display {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      line-height: 1;
+    }
+
+    .heart-pip {
+      display: inline-block;
+      font-size: 14px;
+      color: var(--ink);
+    }
+
+    .heart-pip.lost {
+      color: #BDBDBD;
+    }
+
+    .hud-btn {
+      background: var(--bg);
+      color: var(--ink);
+      border: 2px solid var(--line);
+      padding: 6px 10px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-transform: uppercase;
+      touch-action: manipulation;
+    }
+
+    .hud-btn:active, .hud-btn.active {
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    /* Game Canvas Area */
+    #game-wrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 180px;
+      overflow: hidden;
+      background: var(--bg);
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Bottom Touch Controls & Creator Credit */
+    #bottom-bar {
+      display: flex;
+      flex-direction: column;
+      border-top: 2px solid var(--line);
+      background: var(--bg);
+      z-index: 10;
+    }
+
+    /* Hidden on landing page; shown only while gaming */
+    #controls {
+      display: none;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 10px 14px 6px;
+    }
+
+    #app.gaming-active #controls {
+      display: grid;
+    }
+
+    .ctrl-btn {
+      height: 58px;
+      background: var(--bg);
+      color: var(--ink);
+      border: 2px solid var(--line);
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      touch-action: none;
+    }
+
+    .ctrl-btn:active, .ctrl-btn.pressed {
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    #credit-footer {
+      text-align: center;
+      padding: 8px 10px;
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.6px;
+      cursor: pointer;
+    }
+
+    #app.gaming-active #credit-footer {
+      padding: 4px 10px 8px;
+    }
+
+    /* Landing Overlay */
+    #landing-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(247, 247, 247, 0.97);
+      z-index: 20;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 14px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 540px;
+      background: var(--panel);
+      border: 2px solid var(--line);
+      padding: 16px;
+      margin: auto;
+    }
+
+    .title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 2px solid var(--line);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+
+    .creator-tag {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .player-name-box {
+      border: 1.5px solid var(--line);
+      background: var(--bg);
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .player-name-box label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    #land-player-name {
+      width: 100%;
+      height: 34px;
+      padding: 4px 8px;
+      border: 1.5px solid var(--line);
+      background: var(--panel);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      user-select: text;
+      -webkit-user-select: text;
+      touch-action: manipulation;
+    }
+
+    #land-player-name::placeholder {
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    #hud-player-name {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .player-stats-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .stat-box {
+      border: 1.5px solid var(--line);
+      background: var(--bg);
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .section-label {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin: 12px 0 8px;
+    }
+
+    .passenger-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .passenger-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border: 1.5px solid var(--line);
+      padding: 8px;
+      background: var(--bg);
+    }
+
+    .passenger-box canvas {
+      width: 38px;
+      height: 38px;
+      flex-shrink: 0;
+    }
+
+    .p-name {
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .p-pts {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .rules-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: var(--ink);
+    }
+
+    .rules-list li {
+      margin-bottom: 4px;
+    }
+
+    .start-btn {
+      margin-top: 14px;
+      width: 100%;
+      height: 48px;
+      background: var(--ink);
+      color: var(--bg);
+      border: 2px solid var(--line);
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    /* Game Over Overlay */
+    #gameover-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(247, 247, 247, 0.94);
+      z-index: 18;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      touch-action: manipulation;
+    }
+
+    #gameover-overlay.show {
+      display: flex;
+    }
+
+    .gameover-card {
+      width: 100%;
+      max-width: 360px;
+      background: var(--panel);
+      border: 2px solid var(--line);
+      padding: 20px;
+      text-align: center;
+    }
+
+    .gameover-card h2 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      letter-spacing: 1px;
+    }
+
+    .gameover-stats {
+      font-size: 13px;
+      line-height: 1.65;
+      margin: 12px 0 16px;
+    }
+
+    /* Level Won Popup Overlay */
+    #levelwon-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(247, 247, 247, 0.42);
+      z-index: 19;
+      display: none;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 28px 16px 16px;
+      touch-action: manipulation;
+    }
+
+    #levelwon-overlay.show {
+      display: flex;
+    }
+
+    .levelwon-card {
+      width: 100%;
+      max-width: 340px;
+      background: var(--panel);
+      border: 2px solid var(--line);
+      padding: 16px 18px;
+      text-align: center;
+      box-shadow: 4px 4px 0 var(--line);
+    }
+
+    .levelwon-card h2 {
+      margin: 0 0 6px;
+      font-size: 18px;
+      letter-spacing: 0.8px;
+    }
+
+    .levelwon-stats {
+      font-size: 12.5px;
+      line-height: 1.55;
+      margin: 8px 0 12px;
+    }
+
+    /* Admin Drawer / Modal (Hidden from public by default) */
+    #admin-panel {
+      position: fixed;
+      top: 56px;
+      right: 12px;
+      width: 300px;
+      max-width: calc(100vw - 24px);
+      max-height: calc(100dvh - 140px);
+      overflow-y: auto;
+      background: var(--panel);
+      border: 2px solid var(--line);
+      padding: 14px;
+      z-index: 30;
+      display: none;
+      box-shadow: 4px 4px 0 var(--line);
+      touch-action: pan-y;
+    }
+
+    #admin-panel.open {
+      display: block;
+    }
+
+    #admin-panel h3 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      border-bottom: 1.5px solid var(--line);
+      padding-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .adm-title-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .link-box-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 4px;
+    }
+
+    .link-box-input {
+      flex: 1;
+      min-width: 0;
+      height: 26px;
+      padding: 2px 6px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 10px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .admin-row {
+      margin-bottom: 10px;
+      font-size: 12px;
+    }
+
+    .admin-row label {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .admin-row input[type="range"],
+    .admin-row select {
+      width: 100%;
+      accent-color: var(--ink);
+    }
+
+    .admin-row select {
+      padding: 5px 6px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--bg);
+      color: var(--ink);
+      border: 1.5px solid var(--line);
+    }
+
+    .predator-picker-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .predator-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 6px;
+      border: 1.5px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .predator-chip.selected {
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    .predator-chip.locked {
+      opacity: 0.42;
+      cursor: not-allowed;
+      border-style: dashed;
+    }
+
+    .predator-chip canvas {
+      width: 26px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .admin-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .small-btn {
+      flex: 1;
+      padding: 7px 8px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--bg);
+      color: var(--ink);
+      border: 1.5px solid var(--line);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .small-btn:active {
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    /* Banner toast */
+    #banner {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: var(--bg);
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      z-index: 12;
+      display: none;
+      white-space: nowrap;
+    }
+
+    #banner.show {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Top Minimalist HUD -->
+    <header id="hud">
+      <div class="hud-main">
+        <div id="hud-player-name">PLAYER: GUEST</div>
+        <div class="hud-group">
+          <span id="hud-lvl">LVL 1</span>
+          <span id="hud-pts">PTS 0/0</span>
+          <span id="hud-hi">HI 0</span>
+        </div>
+        <div id="hud-hearts-row" class="hud-hearts-row" aria-label="Capybara Lives">
+          <span>LIFE</span>
+          <span id="hud-hearts" class="hearts-display">♥ ♥ ♥</span>
+        </div>
+      </div>
+      <div class="hud-group">
+        <button id="btn-sound" class="hud-btn" type="button">SFX: ON</button>
+        <button id="btn-rules" class="hud-btn" type="button">INFO</button>
+        <button id="btn-admin" class="hud-btn" type="button" style="display: none;">ADMIN</button>
+      </div>
+    </header>
+
+    <!-- Main River Canvas -->
+    <main id="game-wrap">
+      <div id="banner">HIGH TIDE SURGE!</div>
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Landing Screen with Player Level/Hi-Score, Passenger Photos, Points & Game Rules -->
+      <section id="landing-overlay" aria-label="Game Landing Screen">
+        <div class="card">
+          <div class="title-row">
+            <h1 id="landing-title" class="game-title">Capybara’s Odyssey</h1>
+            <span class="creator-tag">Created by Nikhil</span>
+          </div>
+
+          <div class="player-name-box">
+            <label for="land-player-name">Your Name</label>
+            <input
+              id="land-player-name"
+              type="text"
+              maxlength="28"
+              placeholder="Enter your name..."
+              autocomplete="name"
+            />
+          </div>
+
+          <div class="player-stats-strip" aria-label="Player Progress">
+            <div class="stat-box">
+              <span>CURRENT LEVEL</span>
+              <span id="land-lvl">LVL 1</span>
+            </div>
+            <div class="stat-box">
+              <span>HI SCORE</span>
+              <span id="land-hi">0</span>
+            </div>
+          </div>
+
+          <div class="section-label">River Passengers &amp; Point Tiers</div>
+          <div class="passenger-grid">
+            <div class="passenger-box">
+              <canvas id="icon-frog" width="38" height="38"></canvas>
+              <div>
+                <div class="p-name">Frog</div>
+                <div class="p-pts">10 – 20 pts</div>
+              </div>
+            </div>
+            <div class="passenger-box">
+              <canvas id="icon-duckling" width="38" height="38"></canvas>
+              <div>
+                <div class="p-name">Duckling</div>
+                <div class="p-pts">15 – 25 pts</div>
+              </div>
+            </div>
+            <div class="passenger-box">
+              <canvas id="icon-turtle" width="38" height="38"></canvas>
+              <div>
+                <div class="p-name">Turtle</div>
+                <div class="p-pts">20 – 35 pts</div>
+              </div>
+            </div>
+            <div class="passenger-box">
+              <canvas id="icon-hedgehog" width="38" height="38"></canvas>
+              <div>
+                <div class="p-name">Hedgehog</div>
+                <div class="p-pts">25 – 45 pts</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-label">How to Play</div>
+          <ul class="rules-list">
+            <li><strong>Pick Up Floating Passengers:</strong> Swim across floating frogs, ducklings, turtles, and hedgehogs on/under the river—collect <strong>every passenger</strong> for points—up to <strong>3</strong> ride on top of your capybara’s back with a hop-on animation!</li>
+            <li><strong>JUMP (Tap River / JUMP Button / Up / Space):</strong> Leap cleanly over river <strong>Rock</strong> barriers.</li>
+            <li><strong>DIVE / SWIM (Hold or Tap DIVE / Down):</strong> Swim underwater to duck under swooping <strong>Vultures</strong>.</li>
+            <li><strong>Watch Underwater &amp; Tide Hazards:</strong> While diving, avoid <strong>Crocodiles</strong>, <strong>Snakes</strong>, and <strong>Sharks</strong>, and watch for <strong>High Tide</strong> surges.</li>
+            <li><strong>Reach the Jungle Bank:</strong> Meet the level’s minimum point quota at the shore to advance to the next level.</li>
+          </ul>
+
+          <button id="btn-start" class="start-btn" type="button">START CROSSING</button>
+        </div>
+      </section>
+
+      <!-- Level Won Popup -->
+      <section id="levelwon-overlay" aria-label="Level Won Popup">
+        <div class="levelwon-card">
+          <h2 id="levelwon-title">LEVEL 1 WON!</h2>
+          <canvas id="prize-pixel-canvas" width="160" height="84" style="display:none;margin:6px auto;border:1.5px solid var(--line);background:var(--bg);"></canvas>
+          <div id="levelwon-summary" class="levelwon-stats"></div>
+          <button id="btn-next-level-popup" class="start-btn" type="button" style="margin-top:4px;height:44px;">START LEVEL 2 →</button>
+        </div>
+      </section>
+
+      <!-- Game Over Screen -->
+      <section id="gameover-overlay" aria-label="Game Over Screen">
+        <div class="gameover-card">
+          <h2>CROSSING FAILED</h2>
+          <div id="gameover-summary" class="gameover-stats"></div>
+          <button id="btn-restart" class="start-btn" type="button">RESTART (TAP / SPACE)</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Admin Panel (Hidden from public; unlocked via ?admin=nikhil or 5 taps on Creator credit) -->
+    <aside id="admin-panel" aria-label="Per-Level Admin Balancing Panel">
+      <h3>
+        <span class="adm-title-left">
+          <span>Nikhil Admin</span>
+        </span>
+        <button id="adm-lock" class="small-btn" type="button" style="flex:0;padding:3px 7px;">HIDE</button>
+      </h3>
+
+      <div class="admin-row">
+        <label for="adm-cfg-level"><span>Configure Level</span><span id="val-cfg-lvl">LVL 1</span></label>
+        <select id="adm-cfg-level">
+          <option value="1">Level 1</option>
+          <option value="2">Level 2</option>
+          <option value="3">Level 3</option>
+          <option value="4">Level 4</option>
+          <option value="5">Level 5</option>
+          <option value="6">Level 6</option>
+          <option value="7">Level 7</option>
+          <option value="8">Level 8</option>
+          <option value="9">Level 9</option>
+          <option value="10">Level 10</option>
+        </select>
+      </div>
+
+      <div class="admin-row">
+        <label for="adm-diff"><span>Level Difficulty</span><span id="val-diff">NORMAL</span></label>
+        <select id="adm-diff">
+          <option value="easy">EASY</option>
+          <option value="normal" selected>NORMAL</option>
+          <option value="hard">HARD</option>
+          <option value="extreme">EXTREME</option>
+        </select>
+      </div>
+
+      <div class="admin-row">
+        <label for="adm-quota"><span>Points to Win Level</span><span id="val-quota">120 PTS</span></label>
+        <input id="adm-quota" type="number" min="1" step="1" value="120" placeholder="Enter any points..." style="width:100%;padding:5px 6px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit;font-size:12px;font-weight:700;user-select:text;-webkit-user-select:text;" />
+      </div>
+
+      <div class="admin-row">
+        <label for="adm-speed"><span>River Speed</span><span id="val-speed">1.0x</span></label>
+        <input id="adm-speed" type="range" min="0.5" max="2.2" step="0.1" value="1.0" />
+      </div>
+
+      <div class="admin-row">
+        <label for="adm-passengers"><span>Passengers to Add</span><span id="val-passengers">8</span></label>
+        <input id="adm-passengers" type="range" min="1" max="25" step="1" value="8" />
+      </div>
+
+      <div class="admin-row">
+        <label><span>Predators &amp; Rocks</span><span id="val-predators">ROCK, VULTURE</span></label>
+        <div id="adm-predator-grid" class="predator-picker-grid" aria-label="Level Predator Selection">
+          <button type="button" class="predator-chip selected" data-pred="rock">
+            <canvas id="adm-icon-rock" width="26" height="20"></canvas>
+            <span>ROCK</span>
+          </button>
+          <button type="button" class="predator-chip selected" data-pred="vulture">
+            <canvas id="adm-icon-vulture" width="26" height="20"></canvas>
+            <span>VULTURE</span>
+          </button>
+          <button type="button" class="predator-chip" data-pred="crocodile">
+            <canvas id="adm-icon-crocodile" width="26" height="20"></canvas>
+            <span>CROCODILE</span>
+          </button>
+          <button type="button" class="predator-chip" data-pred="snake">
+            <canvas id="adm-icon-snake" width="26" height="20"></canvas>
+            <span>SNAKE</span>
+          </button>
+          <button type="button" class="predator-chip" data-pred="shark">
+            <canvas id="adm-icon-shark" width="26" height="20"></canvas>
+            <span>SHARK</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="admin-row">
+        <label for="adm-level"><span>Jump Active Level</span><span id="val-level">1</span></label>
+        <input id="adm-level" type="range" min="1" max="10" step="1" value="1" />
+      </div>
+
+      <div class="admin-actions">
+        <button id="adm-add-now" class="small-btn" type="button">+ ADD PASSENGERS</button>
+        <button id="adm-invincible" class="small-btn" type="button">GOD: OFF</button>
+      </div>
+      <div class="admin-actions">
+        <button id="adm-endless" class="small-btn" type="button">ENDLESS: ON</button>
+        <button id="adm-next-lvl" class="small-btn" type="button">NEXT LVL</button>
+        <button id="adm-reset-cfg" class="small-btn" type="button">RESET LVL</button>
+        <button id="adm-done-btn" class="small-btn" type="button">DONE</button>
+      </div>
+
+      <div class="admin-row" style="margin-top:10px;border-top:1.5px solid var(--line);padding-top:8px;">
+        <label><span>Access Links (User vs Admin)</span></label>
+        <div style="font-size:10px;font-weight:700;margin-top:4px;">Player Link (No Admin Panel)</div>
+        <div class="link-box-row">
+          <input id="adm-user-link" class="link-box-input" type="text" readonly />
+          <button id="btn-copy-user-link" class="small-btn" type="button" style="flex:0;padding:4px 6px;">COPY</button>
+        </div>
+        <div style="font-size:10px;font-weight:700;margin-top:6px;">Admin Link (Full Controls)</div>
+        <div class="link-box-row">
+          <input id="adm-admin-link" class="link-box-input" type="text" readonly />
+          <button id="btn-copy-admin-link" class="small-btn" type="button" style="flex:0;padding:4px 6px;">COPY</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Bottom Controls & Credit -->
+    <footer id="bottom-bar">
+      <div id="controls">
+        <button id="btn-jump" class="ctrl-btn" type="button">▲ JUMP</button>
+        <button id="btn-dive" class="ctrl-btn" type="button">▼ DIVE</button>
+      </div>
+      <div id="credit-footer">Capybara’s Odyssey • Created by Nikhil</div>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      const appRoot = document.getElementById("app");
+      const canvas = document.getElementById("game-canvas");
+      const ctx = canvas.getContext("2d");
+      const wrap = document.getElementById("game-wrap");
+
+      // HUD, landing & overlay elements
+      const hudPlayerName = document.getElementById("hud-player-name");
+      const hudLvl = document.getElementById("hud-lvl");
+      const hudPts = document.getElementById("hud-pts");
+      const hudHi = document.getElementById("hud-hi");
+      const hudHearts = document.getElementById("hud-hearts");
+      const landPlayerName = document.getElementById("land-player-name");
+      const landLvl = document.getElementById("land-lvl");
+      const landHi = document.getElementById("land-hi");
+      const btnSound = document.getElementById("btn-sound");
+      const btnRules = document.getElementById("btn-rules");
+      const btnAdmin = document.getElementById("btn-admin");
+      const btnStart = document.getElementById("btn-start");
+      const btnRestart = document.getElementById("btn-restart");
+      const btnJump = document.getElementById("btn-jump");
+      const btnDive = document.getElementById("btn-dive");
+      const landingOverlay = document.getElementById("landing-overlay");
+      const levelwonOverlay = document.getElementById("levelwon-overlay");
+      const levelwonTitle = document.getElementById("levelwon-title");
+      const levelwonSummary = document.getElementById("levelwon-summary");
+      const prizePixelCanvas = document.getElementById("prize-pixel-canvas");
+      const btnNextLevelPopup = document.getElementById("btn-next-level-popup");
+      const gameoverOverlay = document.getElementById("gameover-overlay");
+      const gameoverSummary = document.getElementById("gameover-summary");
+      const adminPanel = document.getElementById("admin-panel");
+      const admLock = document.getElementById("adm-lock");
+      const creditFooter = document.getElementById("credit-footer");
+      const banner = document.getElementById("banner");
+      const admEndless = document.getElementById("adm-endless");
+      const admUserLink = document.getElementById("adm-user-link");
+      const admAdminLink = document.getElementById("adm-admin-link");
+      const btnCopyUserLink = document.getElementById("btn-copy-user-link");
+      const btnCopyAdminLink = document.getElementById("btn-copy-admin-link");
+
+      // Admin controls
+      const admCfgLevel = document.getElementById("adm-cfg-level");
+      const admDiff = document.getElementById("adm-diff");
+      const admQuota = document.getElementById("adm-quota");
+      const admSpeed = document.getElementById("adm-speed");
+      const admPassengers = document.getElementById("adm-passengers");
+      const admPredatorGrid = document.getElementById("adm-predator-grid");
+      const valPredators = document.getElementById("val-predators");
+      const admLevel = document.getElementById("adm-level");
+      const admAddNow = document.getElementById("adm-add-now");
+      const admInvincible = document.getElementById("adm-invincible");
+      const admNextLvl = document.getElementById("adm-next-lvl");
+      const admResetCfg = document.getElementById("adm-reset-cfg");
+      const admDoneBtn = document.getElementById("adm-done-btn");
+      const valCfgLvl = document.getElementById("val-cfg-lvl");
+      const valDiff = document.getElementById("val-diff");
+      const valQuota = document.getElementById("val-quota");
+      const valSpeed = document.getElementById("val-speed");
+      const valPassengers = document.getElementById("val-passengers");
+      const valLevel = document.getElementById("val-level");
+
+      const HI_SCORE_KEY = "capy_odyssey_hi_score_v1";
+      const PLAYER_NAME_KEY = "capy_odyssey_player_name_v1";
+      const ADMIN_KEY = "capy_nikhil_admin_v1";
+      const ADMIN_CFG_KEY = "capy_nikhil_level_configs_v1";
+      const ADMIN_FLAGS_KEY = "capy_nikhil_admin_flags_v1";
+
+      const DIFFICULTY_PRESETS = {
+        easy: { label: "EASY", hazardMult: 0.72, speedBonus: 0.88 },
+        normal: { label: "NORMAL", hazardMult: 1.0, speedBonus: 1.0 },
+        hard: { label: "HARD", hazardMult: 1.32, speedBonus: 1.18 },
+        extreme: { label: "EXTREME", hazardMult: 1.65, speedBonus: 1.35 }
+      };
+
+      const ALL_PREDATORS = ["rock", "vulture", "crocodile", "snake", "shark"];
+
+      function getAllowedPredatorsForLevel(lvl) {
+        if (lvl <= 1) return ["rock", "vulture"];
+        if (lvl === 2) return ["rock", "vulture", "crocodile"];
+        return ["rock", "vulture", "crocodile", "snake", "shark"];
+      }
+
+      function getDefaultPredatorsForLevel(lvl) {
+        if (lvl <= 1) return ["rock", "vulture"];
+        if (lvl === 2) return ["rock", "vulture", "crocodile"];
+        return ["rock", "vulture", "crocodile", "snake"];
+      }
+
+      function createDefaultLevelConfig(lvl) {
+        const milestone = getMilestoneInfo(lvl);
+        const defaultPts = Math.max(20, Math.round((6 + lvl * 2) * 23 * 0.6 * milestone.quotaBoost));
+        return {
+          difficulty: "normal",
+          quotaPct: 60,
+          customWinPoints: defaultPts,
+          speedMult: 1.0,
+          passengerTarget: 6 + lvl * 2,
+          predators: getDefaultPredatorsForLevel(lvl)
+        };
+      }
+
+      function saveLevelConfigs() {
+        try {
+          localStorage.setItem(ADMIN_CFG_KEY, JSON.stringify(levelConfigs));
+        } catch (_) {}
+      }
+
+      function loadSavedAdminFlags() {
+        try {
+          const raw = localStorage.getItem(ADMIN_FLAGS_KEY);
+          const parsed = raw ? JSON.parse(raw) : null;
+          return {
+            endlessMode: parsed && typeof parsed.endlessMode === "boolean" ? parsed.endlessMode : true,
+            invincible: parsed && typeof parsed.invincible === "boolean" ? parsed.invincible : false
+          };
+        } catch (_) {
+          return { endlessMode: true, invincible: false };
+        }
+      }
+
+      function saveAdminFlags(endlessMode, invincible) {
+        try {
+          localStorage.setItem(ADMIN_FLAGS_KEY, JSON.stringify({
+            endlessMode: Boolean(endlessMode),
+            invincible: Boolean(invincible)
+          }));
+        } catch (_) {}
+      }
+
+      const levelConfigs = {};
+      for (let l = 1; l <= 10; l++) {
+        levelConfigs[l] = createDefaultLevelConfig(l);
+      }
+
+      function loadLevelConfigs() {
+        try {
+          const raw = localStorage.getItem(ADMIN_CFG_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object") return;
+          for (let l = 1; l <= 10; l++) {
+            const savedItem = parsed[l] || parsed[String(l)];
+            if (!savedItem || typeof savedItem !== "object") continue;
+            const def = createDefaultLevelConfig(l);
+            const diff = Object.prototype.hasOwnProperty.call(DIFFICULTY_PRESETS, savedItem.difficulty)
+              ? savedItem.difficulty
+              : def.difficulty;
+            const quotaNum = parseInt(savedItem.quotaPct, 10);
+            const quotaPct = Number.isFinite(quotaNum) ? Math.max(1, quotaNum) : def.quotaPct;
+            const winPtsNum = parseInt(savedItem.customWinPoints, 10);
+            const customWinPoints = Number.isFinite(winPtsNum) && winPtsNum >= 1 ? winPtsNum : def.customWinPoints;
+            const speedNum = parseFloat(savedItem.speedMult);
+            const speedMult = Number.isFinite(speedNum) ? Math.max(0.5, Math.min(2.2, speedNum)) : def.speedMult;
+            const paxNum = parseInt(savedItem.passengerTarget, 10);
+            const passengerTarget = Number.isFinite(paxNum) ? Math.max(1, Math.min(25, paxNum)) : def.passengerTarget;
+            const predators = normalizeLevelPredators(l, savedItem.predators);
+            levelConfigs[l] = {
+              difficulty: diff,
+              quotaPct,
+              customWinPoints,
+              speedMult,
+              passengerTarget,
+              predators
+            };
+          }
+        } catch (_) {}
+      }
+
+      loadLevelConfigs();
+
+      function getLevelCfg(lvl) {
+        const clamped = Math.max(1, Math.min(10, lvl));
+        if (!levelConfigs[clamped]) {
+          levelConfigs[clamped] = createDefaultLevelConfig(clamped);
+        }
+        return levelConfigs[clamped];
+      }
+
+      let adminUnlocked = false;
+      let secretTapCount = 0;
+      let secretTapTimer = null;
+
+      function unlockAdminAccess(openNow = true) {
+        adminUnlocked = true;
+        try { localStorage.setItem(ADMIN_KEY, "1"); } catch (_) {}
+        btnAdmin.style.display = "inline-block";
+        if (openNow) {
+          syncAdminInputsToConfig(state.level);
+          adminPanel.classList.add("open");
+          btnAdmin.classList.add("active");
+        }
+        showTempBanner("NIKHIL ADMIN UNLOCKED");
+      }
+
+      function hideAdminAccess() {
+        adminUnlocked = false;
+        try { localStorage.removeItem(ADMIN_KEY); } catch (_) {}
+        adminPanel.classList.remove("open");
+        btnAdmin.classList.remove("active");
+        btnAdmin.style.display = "none";
+      }
+
+      let userOnlyLinkMode = false;
+
+      function getMilestoneInfo(lvl) {
+        if (lvl >= 15) return { name: "DEEP TRENCH", speedMult: 1.18, quotaBoost: 1.15 };
+        if (lvl >= 10) return { name: "RAPIDS SURGE", speedMult: 1.12, quotaBoost: 1.10 };
+        if (lvl >= 5) return { name: "MONSOON CURRENT", speedMult: 1.07, quotaBoost: 1.05 };
+        return { name: "CALM STREAM", speedMult: 1.0, quotaBoost: 1.0 };
+      }
+
+      function buildShareLinks() {
+        try {
+          const base = `${window.location.origin}${window.location.pathname}`;
+          const userUrl = `${base}?mode=user`;
+          const adminUrl = `${base}?admin=nikhil`;
+          if (admUserLink) admUserLink.value = userUrl;
+          if (admAdminLink) admAdminLink.value = adminUrl;
+        } catch (_) {}
+      }
+
+      function initAdminAccess() {
+        buildShareLinks();
+        try {
+          const params = new URLSearchParams(window.location.search);
+          if (params.get("mode") === "user" || params.get("user") === "1") {
+            userOnlyLinkMode = true;
+            hideAdminAccess();
+            return;
+          }
+          if (params.get("admin") === "nikhil") {
+            unlockAdminAccess(false);
+            return;
+          }
+          if (localStorage.getItem(ADMIN_KEY) === "1") {
+            adminUnlocked = true;
+            btnAdmin.style.display = "inline-block";
+          }
+        } catch (_) {}
+      }
+
+      function handleSecretAdminTap() {
+        if (userOnlyLinkMode) return;
+        secretTapCount += 1;
+        clearTimeout(secretTapTimer);
+        secretTapTimer = setTimeout(() => { secretTapCount = 0; }, 1800);
+        if (secretTapCount >= 5) {
+          secretTapCount = 0;
+          unlockAdminAccess(true);
+        }
+      }
+
+      function loadSavedHiScore() {
+        try {
+          const saved = parseInt(localStorage.getItem(HI_SCORE_KEY) || "0", 10);
+          return Number.isFinite(saved) && saved > 0 ? saved : 0;
+        } catch (_) {
+          return 0;
+        }
+      }
+
+      function saveHiScore(val) {
+        try {
+          localStorage.setItem(HI_SCORE_KEY, String(val));
+        } catch (_) {}
+      }
+
+      let audioCtx = null;
+      let sfxEnabled = true;
+
+      function playTone(freq, duration, type = "square", volume = 0.06) {
+        if (!sfxEnabled) return;
+        try {
+          if (!audioCtx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) audioCtx = new AudioContext();
+          }
+          if (!audioCtx) return;
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (_) {}
+      }
+
+      const PASSENGER_TYPES = [
+        { key: "frog", label: "Frog", min: 10, max: 20 },
+        { key: "duckling", label: "Duckling", min: 15, max: 25 },
+        { key: "turtle", label: "Turtle", min: 20, max: 35 },
+        { key: "hedgehog", label: "Hedgehog", min: 25, max: 45 }
+      ];
+
+      function loadSavedPlayerName() {
+        try {
+          const saved = (localStorage.getItem(PLAYER_NAME_KEY) || "").trim();
+          return saved.slice(0, 28);
+        } catch (_) {
+          return "";
+        }
+      }
+
+      function savePlayerName(name) {
+        try {
+          localStorage.setItem(PLAYER_NAME_KEY, (name || "").trim().slice(0, 28));
+        } catch (_) {}
+      }
+
+      function getActivePlayerName() {
+        const clean = (state.playerName || "").trim();
+        return clean || "Guest";
+      }
+
+      function syncPlayerNameFromInput() {
+        if (!landPlayerName) return;
+        const clean = landPlayerName.value.trim().slice(0, 28);
+        state.playerName = clean;
+        savePlayerName(clean);
+        updateHud();
+      }
+
+      const initialAdminFlags = loadSavedAdminFlags();
+
+      const state = {
+        mode: "landing",
+        playerName: loadSavedPlayerName(),
+        level: 1,
+        highScore: loadSavedHiScore(),
+        spawnedTotalPoints: 0,
+        queuedPassengersToAdd: 0,
+        minQuota: 0,
+        collectedPoints: 0,
+        distance: 0,
+        levelLength: 2600,
+        lives: 3,
+        maxLives: 3,
+        invulnTimer: 0,
+        invincible: initialAdminFlags.invincible,
+        highTide: false,
+        tideTimer: 0,
+        wavePhase: 0,
+        spawnTimer: 0,
+        predatorTimer: 0,
+        diveHeld: false,
+        swimStrokeTimer: 0,
+        bankWinTimer: 0,
+        bankPopupShown: false,
+        capy: {
+          x: 110,
+          y: 0,
+          vy: 0,
+          jumping: false,
+          submerged: false,
+          diveDepth: 0,
+          riders: []
+        },
+        endlessMode: initialAdminFlags.endlessMode,
+        riverEntities: [],
+        particles: [],
+        topPassengerAnims: []
+      };
+
+      let viewW = 800;
+      let viewH = 500;
+      let waterY = 260;
+
+      function resizeCanvas() {
+        const rect = wrap.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewW = Math.max(300, rect.width);
+        viewH = Math.max(200, rect.height);
+        canvas.width = Math.floor(viewW * dpr);
+        canvas.height = Math.floor(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        waterY = Math.round(viewH * 0.50);
+        state.capy.x = Math.max(68, Math.min(150, Math.round(viewW * 0.18)));
+        if (!state.capy.jumping && !state.capy.submerged) {
+          state.capy.y = waterY - 12;
+        }
+      }
+
+      window.addEventListener("resize", resizeCanvas);
+      window.addEventListener("orientationchange", () => setTimeout(resizeCanvas, 120));
+
+      function drawPixelMatrix(c, matrix, ox, oy, px, flipX = false) {
+        c.fillStyle = "#262626";
+        const rows = matrix.length;
+        for (let r = 0; r < rows; r++) {
+          const row = matrix[r];
+          for (let col = 0; col < row.length; col++) {
+            if (row[col] === "1") {
+              const drawCol = flipX ? row.length - 1 - col : col;
+              c.fillRect(
+                Math.round(ox + drawCol * px),
+                Math.round(oy + r * px),
+                Math.ceil(px),
+                Math.ceil(px)
+              );
+            }
+          }
+        }
+      }
+
+      const SPRITES = {
+        frog: [
+          "..11..11..",
+          ".11111111.",
+          "1110110111",
+          "1111111111",
+          ".11111111.",
+          "1111111111",
+          "11.1111.11",
+          "111....111"
+        ],
+        duckling: [
+          "...111....",
+          "..11111...",
+          "..1101111.",
+          "...11111..",
+          ".1.1111...",
+          "1111111...",
+          ".11111....",
+          "..1..1...."
+        ],
+        turtle: [
+          "....1111....",
+          "..11111111..",
+          ".11111111111",
+          "11111111111111",
+          "..11....11..",
+          ".11......11."
+        ],
+        hedgehog: [
+          "..1.1.1.1...",
+          ".111111111..",
+          "11111111111.",
+          "111111110111",
+          "111111111111",
+          ".1111111111.",
+          "..11....11.."
+        ],
+        capybara: [
+          "........11.11...",
+          ".......1111111..",
+          "...111111111011.",
+          "..11111111111111",
+          ".1111111111111..",
+          ".111111111111...",
+          ".111111111111...",
+          "..11..11..11..11",
+          "..11..11..11..11"
+        ],
+        rock: [
+          ".....111111.....",
+          "...1111111111...",
+          ".11111111111111.",
+          "1111111111111111",
+          "1111111111111111"
+        ],
+        vulture: [
+          "111..........111",
+          ".1111......1111.",
+          "..11111..11111..",
+          "...1111111111...",
+          "....1111111111..",
+          ".....1111111011.",
+          "......1111111...",
+          ".......11.11...."
+        ],
+        crocodile: [
+          "1111111111111111111111",
+          ".111111111111111111011",
+          "..11111111111111111111",
+          "...11....11......1111."
+        ],
+        snake: [
+          "..11....11....11..1111",
+          ".1..1..1..1..1..1..101",
+          "1....11....11....1111."
+        ],
+        shark: [
+          "......11......",
+          ".....1111.....",
+          "....111111....",
+          "...11111111...",
+          "..1111111111..",
+          ".111111111111."
+        ],
+        trophy: [
+          ".1111111111.",
+          "111111111111",
+          "1.11111111.1",
+          "1.11111111.1",
+          ".1111111111.",
+          "...111111...",
+          "....1111....",
+          "....1111....",
+          "...111111...",
+          "..11111111.."
+        ],
+        watermelon: [
+          "11111111111111111111",
+          ".111111111111111111.",
+          "..1011101111011101..",
+          "...11111111111111...",
+          "....111111111111....",
+          ".....1111111111.....",
+          "......11111111......",
+          ".......111111......."
+        ]
+      };
+
+      function renderLandingIcons() {
+        const map = [
+          ["icon-frog", "frog"],
+          ["icon-duckling", "duckling"],
+          ["icon-turtle", "turtle"],
+          ["icon-hedgehog", "hedgehog"]
+        ];
+        for (const [id, key] of map) {
+          const c = document.getElementById(id);
+          if (!c) continue;
+          const ic = c.getContext("2d");
+          ic.clearRect(0, 0, c.width, c.height);
+          const m = SPRITES[key];
+          const px = 3;
+          const ox = Math.floor((c.width - m[0].length * px) / 2);
+          const oy = Math.floor((c.height - m.length * px) / 2);
+          drawPixelMatrix(ic, m, ox, oy, px, false);
+        }
+      }
+
+      function showTempBanner(msg, ms = 1500) {
+        banner.textContent = msg;
+        banner.classList.add("show");
+        setTimeout(() => {
+          if (state.mode === "playing" && state.highTide) {
+            banner.textContent = "HIGH TIDE SURGE!";
+          } else {
+            banner.classList.remove("show");
+          }
+        }, ms);
+      }
+
+      function recalculateQuotaForLevel(lvl) {
+        const cfg = getLevelCfg(lvl);
+        const pts = parseInt(cfg.customWinPoints, 10);
+        state.minQuota = Number.isFinite(pts) && pts >= 1 ? pts : 100;
+      }
+
+      function renderPredatorIcons() {
+        for (const key of ALL_PREDATORS) {
+          const c = document.getElementById(`adm-icon-${key}`);
+          if (!c) continue;
+          const ic = c.getContext("2d");
+          ic.clearRect(0, 0, c.width, c.height);
+          const m = SPRITES[key];
+          if (!m) continue;
+          const px = Math.min(1.6, Math.min((c.width - 2) / m[0].length, (c.height - 2) / m.length));
+          const ox = Math.floor((c.width - m[0].length * px) / 2);
+          const oy = Math.floor((c.height - m.length * px) / 2);
+          drawPixelMatrix(ic, m, ox, oy, px, false);
+        }
+      }
+
+      function normalizeLevelPredators(lvl, list) {
+        const allowed = getAllowedPredatorsForLevel(lvl);
+        const filtered = (Array.isArray(list) ? list : []).filter((p) => allowed.includes(p));
+        if (filtered.length > 0) return filtered;
+        return getDefaultPredatorsForLevel(lvl);
+      }
+
+      function syncPredatorPickerUI(lvl) {
+        const cfg = getLevelCfg(lvl);
+        const allowed = getAllowedPredatorsForLevel(lvl);
+        cfg.predators = normalizeLevelPredators(lvl, cfg.predators);
+        const chips = admPredatorGrid.querySelectorAll(".predator-chip");
+        chips.forEach((chip) => {
+          const key = chip.getAttribute("data-pred");
+          const isAllowed = allowed.includes(key);
+          const isSelected = cfg.predators.includes(key);
+          chip.classList.toggle("locked", !isAllowed);
+          chip.classList.toggle("selected", isAllowed && isSelected);
+          chip.disabled = !isAllowed;
+          chip.title = isAllowed
+            ? `Toggle ${key.toUpperCase()} for Level ${lvl}`
+            : `${key.toUpperCase()} unlocks at Level ${key === "crocodile" ? "2" : "3"}`;
+        });
+        valPredators.textContent = cfg.predators.map((p) => p.toUpperCase()).join(", ");
+      }
+
+      function syncAdminInputsToConfig(lvl) {
+        const clamped = Math.max(1, Math.min(10, lvl));
+        const cfg = getLevelCfg(clamped);
+        const preset = DIFFICULTY_PRESETS[cfg.difficulty] || DIFFICULTY_PRESETS.normal;
+        admCfgLevel.value = String(clamped);
+        valCfgLvl.textContent = `LVL ${clamped}`;
+        admDiff.value = cfg.difficulty;
+        valDiff.textContent = preset.label;
+        const winPts = Number.isFinite(parseInt(cfg.customWinPoints, 10)) && parseInt(cfg.customWinPoints, 10) >= 1
+          ? parseInt(cfg.customWinPoints, 10)
+          : 100;
+        cfg.customWinPoints = winPts;
+        admQuota.value = String(winPts);
+        valQuota.textContent = `${winPts} PTS`;
+        admSpeed.value = cfg.speedMult.toFixed(1);
+        valSpeed.textContent = `${cfg.speedMult.toFixed(1)}x`;
+        admPassengers.value = String(cfg.passengerTarget);
+        valPassengers.textContent = String(cfg.passengerTarget);
+        syncPredatorPickerUI(clamped);
+        admLevel.value = String(state.level);
+        valLevel.textContent = String(state.level);
+      }
+
+      function getEndlessTier(lvl) {
+        return Math.max(0, lvl - 10);
+      }
+
+      function setupLevel(lvl, keepHighScore = true) {
+        const minLvl = 1;
+        const maxLvl = state.endlessMode ? 999 : 10;
+        state.level = Math.max(minLvl, Math.min(maxLvl, lvl));
+        if (!keepHighScore) {
+          state.highScore = 0;
+          saveHiScore(0);
+        }
+        const cfg = getLevelCfg(state.level);
+        state.lives = state.maxLives;
+        state.invulnTimer = 0;
+        state.distance = 0;
+        state.levelLength = 2500 + (state.level - 1) * 450 + Math.max(0, cfg.passengerTarget - 8) * 120;
+        state.collectedPoints = 0;
+        state.spawnedTotalPoints = 0;
+        state.queuedPassengersToAdd = cfg.passengerTarget;
+        state.highTide = false;
+        state.tideTimer = 0;
+        state.spawnTimer = 0.35;
+        state.predatorTimer = 1.4;
+        state.swimStrokeTimer = 0;
+        state.bankWinTimer = 0;
+        state.bankPopupShown = false;
+        state.capy.x = Math.max(68, Math.min(150, Math.round(viewW * 0.18)));
+        state.capy.y = waterY - 12;
+        state.capy.vy = 0;
+        state.capy.jumping = false;
+        state.capy.submerged = false;
+        state.capy.diveDepth = 0;
+        state.capy.riders = [];
+        state.riverEntities = [];
+        state.particles = [];
+        state.topPassengerAnims = [];
+        banner.classList.remove("show");
+        if (levelwonOverlay) levelwonOverlay.classList.remove("show");
+
+        const initialCount = Math.min(3, state.queuedPassengersToAdd);
+        for (let i = 0; i < initialCount; i++) {
+          spawnPassenger(viewW * 0.55 + i * 240);
+        }
+
+        recalculateQuotaForLevel(state.level);
+        syncAdminInputsToConfig(state.level);
+        updateHud();
+      }
+
+      function randomInt(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+      }
+
+      function spawnPassenger(customX = null, forceQueue = false) {
+        if (!forceQueue) {
+          if (state.queuedPassengersToAdd <= 0) return false;
+          state.queuedPassengersToAdd -= 1;
+        }
+        const isGolden = Math.random() < 0.12;
+        const type = PASSENGER_TYPES[randomInt(0, PASSENGER_TYPES.length - 1)];
+        const pts = isGolden ? randomInt(60, 90) : randomInt(type.min, type.max);
+        const floatUnder = Math.random() < 0.42;
+        const yOffset = floatUnder ? randomInt(18, 42) : randomInt(-8, 2);
+        state.spawnedTotalPoints += pts;
+        state.riverEntities.push({
+          kind: "passenger",
+          typeKey: type.key,
+          label: isGolden ? `Golden ${type.label}` : type.label,
+          golden: isGolden,
+          points: pts,
+          floatUnder,
+          x: customX !== null ? customX : viewW + 40,
+          y: waterY + yOffset,
+          bobPhase: Math.random() * Math.PI * 2,
+          w: isGolden ? 32 : 28,
+          h: isGolden ? 26 : 22
+        });
+        return true;
+      }
+
+      function spawnHeartPickup(customX = null) {
+        const floatUnder = Math.random() < 0.35;
+        const yOffset = floatUnder ? randomInt(16, 36) : randomInt(-12, 0);
+        state.riverEntities.push({
+          kind: "heart",
+          x: customX !== null ? customX : viewW + 40,
+          y: waterY + yOffset,
+          bobPhase: Math.random() * Math.PI * 2,
+          w: 24,
+          h: 22
+        });
+      }
+
+      function getActivePredatorSelection() {
+        const cfg = getLevelCfg(state.level);
+        cfg.predators = normalizeLevelPredators(state.level, cfg.predators);
+        return cfg.predators;
+      }
+
+      function spawnRock() {
+        const selected = getActivePredatorSelection();
+        if (!selected.includes("rock")) return;
+        state.riverEntities.push({
+          kind: "rock",
+          x: viewW + 50,
+          y: waterY - 14,
+          w: 44,
+          h: 18
+        });
+      }
+
+      function spawnPredator() {
+        const selected = getActivePredatorSelection();
+        const hasVulture = selected.includes("vulture");
+        const waterPool = selected.filter((p) => p === "crocodile" || p === "snake" || p === "shark");
+
+        if (!hasVulture && waterPool.length === 0) return;
+
+        const roll = Math.random();
+        if (!state.capy.submerged && hasVulture && (waterPool.length === 0 || roll < 0.55)) {
+          state.riverEntities.push({
+            kind: "vulture",
+            x: viewW + 50,
+            y: waterY - randomInt(64, 96),
+            w: 42,
+            h: 24,
+            phase: Math.random() * Math.PI * 2
+          });
+        } else if (waterPool.length > 0) {
+          const chosen = waterPool[randomInt(0, waterPool.length - 1)];
+          state.riverEntities.push({
+            kind: chosen,
+            x: viewW + 60,
+            y: waterY + randomInt(24, 62),
+            w: chosen === "crocodile" ? 56 : 38,
+            h: 20,
+            phase: Math.random() * Math.PI * 2
+          });
+        } else if (hasVulture) {
+          state.riverEntities.push({
+            kind: "vulture",
+            x: viewW + 50,
+            y: waterY - randomInt(64, 96),
+            w: 42,
+            h: 24,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      function triggerJump() {
+        if (state.mode === "bank_reached") {
+          openBankWinPopup();
+          return;
+        }
+
+        if (state.mode !== "playing") return;
+        if (state.capy.submerged) {
+          state.diveHeld = false;
+          state.capy.submerged = false;
+          state.capy.vy = -190;
+          state.swimStrokeTimer = 0.35;
+          playTone(392, 0.08, "triangle", 0.05);
+          return;
+        }
+        if (!state.capy.jumping) {
+          state.capy.jumping = true;
+          state.capy.vy = -500;
+          playTone(440, 0.09, "square", 0.05);
+        }
+      }
+
+      function triggerSwimPulse() {
+        if (state.mode !== "playing") return;
+        state.swimStrokeTimer = 0.45;
+        if (!state.capy.jumping) {
+          state.capy.vy = state.capy.submerged ? -120 : -110;
+        }
+        playTone(330, 0.07, "triangle", 0.045);
+      }
+
+      function setDiving(active) {
+        state.diveHeld = active;
+        if (active) {
+          btnDive.classList.add("pressed");
+          state.swimStrokeTimer = Math.max(state.swimStrokeTimer, 0.25);
+        } else {
+          btnDive.classList.remove("pressed");
+        }
+      }
+
+      function addBurst(x, y, text) {
+        state.particles.push({ x, y, vy: -36, text, life: 0.85 });
+      }
+
+      function sumCurrentPoints() {
+        return state.capy.riders.reduce((acc, r) => acc + r.points, 0);
+      }
+
+      function renderHearts() {
+        if (!hudHearts) return;
+        hudHearts.innerHTML = "";
+        for (let i = 0; i < state.maxLives; i++) {
+          const pip = document.createElement("span");
+          const alive = i < state.lives;
+          pip.className = alive ? "heart-pip" : "heart-pip lost";
+          pip.textContent = alive ? "♥" : "♡";
+          hudHearts.appendChild(pip);
+        }
+      }
+
+      function updateHud() {
+        state.collectedPoints = sumCurrentPoints();
+        if (state.collectedPoints > state.highScore) {
+          state.highScore = state.collectedPoints;
+          saveHiScore(state.highScore);
+        }
+        if (hudPlayerName) {
+          hudPlayerName.textContent = `PLAYER: ${getActivePlayerName().toUpperCase()}`;
+        }
+        hudLvl.textContent = `LVL ${state.level}`;
+        hudPts.textContent = `PTS ${state.collectedPoints}/${state.minQuota}`;
+        hudHi.textContent = `HI ${state.highScore}`;
+        renderHearts();
+        landLvl.textContent = `LVL ${state.level}`;
+        landHi.textContent = String(state.highScore);
+      }
+
+      function gameOver(reasonText) {
+        state.mode = "gameover";
+        setDiving(false);
+        updateHud();
+        playTone(150, 0.25, "sawtooth", 0.07);
+        gameoverSummary.innerHTML = `
+          <div><strong>${reasonText}</strong></div>
+          <div>Current Level: <strong>LVL ${state.level}</strong></div>
+          <div>Earned Points: <strong>${state.collectedPoints}</strong> / Required: <strong>${state.minQuota}</strong></div>
+          <div>Lives Remaining: <strong>${state.lives} / ${state.maxLives}</strong></div>
+          <div>Your HI Score: <strong>${state.highScore}</strong></div>
+        `;
+        gameoverOverlay.classList.add("show");
+      }
+
+      function advanceLevel() {
+        playTone(660, 0.12, "square", 0.06);
+        setTimeout(() => playTone(880, 0.14, "square", 0.06), 90);
+        const next = state.endlessMode ? state.level + 1 : Math.min(10, state.level + 1);
+        setupLevel(next, true);
+        const milestone = getMilestoneInfo(next);
+        const isMilestoneLvl = next % 5 === 0 || next === 10 || next === 15;
+        const msTag = isMilestoneLvl ? ` • ${milestone.name} MILESTONE` : (next > 10 ? " • ENDLESS" : "");
+        showTempBanner(`LEVEL ${next}${msTag} • QUOTA ${state.minQuota} PTS`, 1900);
+      }
+
+      function update(dt) {
+        state.wavePhase += dt * 4.2;
+        if (state.invulnTimer > 0) {
+          state.invulnTimer = Math.max(0, state.invulnTimer - dt);
+        }
+        if (state.swimStrokeTimer > 0) {
+          state.swimStrokeTimer = Math.max(0, state.swimStrokeTimer - dt);
+        }
+
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const p = state.particles[i];
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) state.particles.splice(i, 1);
+        }
+
+        for (let i = state.topPassengerAnims.length - 1; i >= 0; i--) {
+          const anim = state.topPassengerAnims[i];
+          anim.progress += dt * 2.6;
+          if (anim.progress >= 1) {
+            state.topPassengerAnims.splice(i, 1);
+          }
+        }
+
+        if (state.mode !== "playing") return;
+
+        const cfg = getLevelCfg(state.level);
+        const preset = DIFFICULTY_PRESETS[cfg.difficulty] || DIFFICULTY_PRESETS.normal;
+
+        if (state.level >= 2) {
+          state.tideTimer += dt;
+          if (!state.highTide && state.tideTimer >= 11) {
+            state.highTide = true;
+            state.tideTimer = 0;
+            banner.textContent = "HIGH TIDE SURGE!";
+            banner.classList.add("show");
+            playTone(220, 0.15, "triangle", 0.06);
+          } else if (state.highTide && state.tideTimer >= 3.2) {
+            state.highTide = false;
+            state.tideTimer = 0;
+            banner.classList.remove("show");
+          }
+        }
+
+        const swimBoost = state.swimStrokeTimer > 0 ? 1.18 : 1.0;
+        const endlessTier = getEndlessTier(state.level);
+        const endlessSpeedBoost = 1 + Math.min(0.85, endlessTier * 0.045);
+        const milestone = getMilestoneInfo(state.level);
+        const baseSpeed =
+          (220 + (state.level - 1) * 28) *
+          cfg.speedMult *
+          preset.speedBonus *
+          milestone.speedMult *
+          endlessSpeedBoost *
+          (state.highTide ? 1.28 : 1.0) *
+          swimBoost;
+        state.distance += baseSpeed * dt;
+
+        if (!state.capy.jumping) {
+          state.capy.submerged = state.diveHeld;
+          const swimBob = Math.sin(state.wavePhase * 1.4) * (state.swimStrokeTimer > 0 ? 4.5 : 1.8);
+          const targetDepth = state.capy.submerged ? 38 : 0;
+          state.capy.diveDepth += (targetDepth - state.capy.diveDepth) * Math.min(1, dt * 14);
+          state.capy.y = waterY - 12 + state.capy.diveDepth + swimBob;
+        } else {
+          state.capy.submerged = false;
+          state.capy.diveDepth = 0;
+          state.capy.vy += 1280 * dt;
+          state.capy.y += state.capy.vy * dt;
+          if (state.capy.y >= waterY - 12) {
+            state.capy.y = waterY - 12;
+            state.capy.vy = 0;
+            state.capy.jumping = false;
+          }
+        }
+
+        const speedFactor = Math.max(0.65, cfg.speedMult * preset.speedBonus);
+        state.spawnTimer -= dt;
+        if (state.spawnTimer <= 0) {
+          const activeHeartsOnRiver = state.riverEntities.filter((e) => e.kind === "heart").length;
+          if (state.lives < state.maxLives && activeHeartsOnRiver === 0 && Math.random() < 0.24) {
+            spawnHeartPickup();
+            state.spawnTimer = Math.max(0.7, 1.35 - state.level * 0.04) / speedFactor;
+          } else if (state.queuedPassengersToAdd > 0 && Math.random() < 0.72) {
+            spawnPassenger();
+            state.spawnTimer = Math.max(0.55, 1.25 - state.level * 0.05) / speedFactor;
+          } else {
+            spawnRock();
+            state.spawnTimer = Math.max(0.75, 1.5 - state.level * 0.05) / (speedFactor * preset.hazardMult);
+          }
+        }
+
+        state.predatorTimer -= dt;
+        if (state.predatorTimer <= 0) {
+          spawnPredator();
+          const basePredInterval = Math.max(0.75, 2.35 - state.level * 0.12);
+          state.predatorTimer = Math.max(0.5, basePredInterval / (speedFactor * preset.hazardMult));
+        }
+
+        const capyBox = {
+          x: state.capy.x - 18,
+          y: state.capy.y - 14,
+          w: 42,
+          h: 28
+        };
+
+        for (let i = state.riverEntities.length - 1; i >= 0; i--) {
+          const ent = state.riverEntities[i];
+          const relSpeed = ent.kind === "passenger" ? baseSpeed * 0.85 : baseSpeed * 1.12;
+          ent.x -= relSpeed * dt;
+
+          let drawY = ent.y;
+          if (ent.kind === "passenger" || ent.kind === "heart") {
+            ent.bobPhase += dt * 4.5;
+            drawY = ent.y + Math.sin(ent.bobPhase) * 3.5;
+          } else if (ent.kind === "vulture") {
+            ent.phase += dt * 5;
+            drawY = ent.y + Math.sin(ent.phase) * 8;
+          } else if (ent.kind === "snake" || ent.kind === "shark" || ent.kind === "crocodile") {
+            ent.phase += dt * 5.5;
+            drawY = ent.y + Math.sin(ent.phase) * 4;
+          }
+
+          const hit =
+            capyBox.x < ent.x + ent.w &&
+            capyBox.x + capyBox.w > ent.x &&
+            capyBox.y < drawY + ent.h &&
+            capyBox.y + capyBox.h > drawY;
+
+          if (hit) {
+            if (ent.kind === "heart") {
+              if (state.lives < state.maxLives) {
+                state.lives += 1;
+                updateHud();
+                playTone(784, 0.1, "triangle", 0.065);
+                addBurst(ent.x, drawY - 8, "+1 ♥ LIFE");
+              } else {
+                state.highScore += 15;
+                saveHiScore(state.highScore);
+                updateHud();
+                playTone(660, 0.08, "triangle", 0.055);
+                addBurst(ent.x, drawY - 8, "MAX ♥ (+15 HI)");
+              }
+              state.riverEntities.splice(i, 1);
+              continue;
+            }
+
+            if (ent.kind === "passenger") {
+              state.capy.riders.push({
+                typeKey: ent.typeKey,
+                points: ent.points
+              });
+              state.topPassengerAnims.push({
+                typeKey: ent.typeKey,
+                points: ent.points,
+                fromX: ent.x,
+                fromY: drawY,
+                progress: 0
+              });
+              updateHud();
+              playTone(587, 0.08, "triangle", 0.06);
+              addBurst(ent.x, drawY - 8, `+${ent.points} ${ent.label.toUpperCase()}`);
+              state.riverEntities.splice(i, 1);
+              continue;
+            }
+
+            const hazardHit =
+              (ent.kind === "rock" && !state.capy.jumping) ||
+              (ent.kind === "vulture" && !state.capy.submerged) ||
+              (ent.kind !== "rock" && ent.kind !== "vulture" && state.capy.submerged);
+
+            if (hazardHit && !state.invincible && state.invulnTimer <= 0) {
+              playTone(155, 0.16, "sawtooth", 0.07);
+              state.lives = Math.max(0, state.lives - 1);
+              state.invulnTimer = 0.9;
+              if (state.capy.riders.length > 0) {
+                state.capy.riders.pop();
+              }
+              updateHud();
+              const tag = ent.kind === "rock" ? "ROCK" : ent.kind.toUpperCase();
+              addBurst(capyBox.x, capyBox.y - 12, `♥-1 ${tag}!`);
+              state.riverEntities.splice(i, 1);
+              if (state.lives <= 0) {
+                gameOver(`Lost all 3 hearts to a ${ent.kind.toLowerCase()}!`);
+                return;
+              }
+              continue;
+            }
+          }
+
+          if (ent.x + ent.w < -80) {
+            state.riverEntities.splice(i, 1);
+          }
+        }
+
+        if (state.distance >= state.levelLength) {
+          state.distance = state.levelLength;
+          updateHud();
+          setDiving(false);
+          if (state.collectedPoints >= state.minQuota) {
+            state.mode = "bank_reached";
+            state.bankWinTimer = 0;
+            state.bankPopupShown = false;
+            state.riverEntities = [];
+            playTone(523, 0.1, "square", 0.06);
+            setTimeout(() => playTone(659, 0.1, "square", 0.06), 90);
+            setTimeout(() => playTone(784, 0.16, "square", 0.06), 180);
+            addBurst(state.capy.x + 12, state.capy.y - 24, "🏆 TROPHY!");
+            banner.textContent = `JUNGLE BANK REACHED!`;
+            banner.classList.add("show");
+            openBankWinPopup();
+          } else {
+            gameOver("Reached the jungle bank below the required point quota!");
+          }
+        }
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, viewW, viewH);
+        ctx.fillStyle = "#F7F7F7";
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        const prog = Math.min(1, state.distance / Math.max(1, state.levelLength));
+        const ms = getMilestoneInfo(state.level);
+        const barX = 20;
+        const barY = 14;
+        const barW = viewW - 40;
+        ctx.fillStyle = "#DCDCDC";
+        ctx.fillRect(barX, barY, barW, 4);
+        ctx.fillStyle = "#262626";
+        ctx.fillRect(barX, barY, barW * prog, 4);
+        ctx.fillRect(barX + barW - 2, barY - 3, 2, 10);
+        ctx.fillStyle = "#6E6E6E";
+        ctx.font = "bold 10px monospace";
+        ctx.textAlign = "left";
+        const quotaMet = state.collectedPoints >= state.minQuota;
+        ctx.fillText(quotaMet ? "BANK READY ✓" : `NEED ${state.minQuota} PTS`, barX, barY - 3);
+        ctx.textAlign = "right";
+        ctx.fillText(`${ms.name} → BANK`, barX + barW, barY - 3);
+
+        const bankApproachWindow = 0.35;
+        if (state.mode === "bank_reached" || prog >= 1 - bankApproachWindow) {
+          const approachT = state.mode === "bank_reached"
+            ? 1
+            : Math.max(0, Math.min(1, (prog - (1 - bankApproachWindow)) / bankApproachWindow));
+          const bankW = 120;
+          const bankX = Math.round(viewW + 10 - approachT * (bankW + 76));
+          const bankTopY = Math.round(waterY - 28);
+          const bankH = Math.round(viewH - bankTopY);
+
+          ctx.save();
+          ctx.fillStyle = "#ECECEC";
+          ctx.fillRect(bankX, bankTopY, bankW + 80, bankH);
+          ctx.strokeStyle = "#262626";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(bankX, bankTopY);
+          ctx.lineTo(viewW + 20, bankTopY);
+          ctx.stroke();
+
+          ctx.fillStyle = "#262626";
+          for (let tx = bankX + 14; tx < viewW - 8; tx += 24) {
+            ctx.fillRect(tx, bankTopY - 12, 3, 12);
+            ctx.fillRect(tx - 5, bankTopY - 16, 13, 5);
+            ctx.fillRect(tx - 2, bankTopY - 20, 7, 4);
+          }
+
+          ctx.font = "bold 11px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText("JUNGLE BANK", bankX + 46, bankTopY + 14);
+          ctx.restore();
+        }
+
+        ctx.strokeStyle = "#262626";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let x = 0; x <= viewW; x += 12) {
+          const wy = waterY + Math.sin(x * 0.04 + state.wavePhase) * (state.highTide ? 4.5 : 2);
+          if (x === 0) ctx.moveTo(x, wy);
+          else ctx.lineTo(x, wy);
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = state.highTide ? "rgba(38, 38, 38, 0.09)" : "rgba(38, 38, 38, 0.04)";
+        ctx.fillRect(0, waterY + 2, viewW, viewH - waterY);
+
+        for (const ent of state.riverEntities) {
+          let drawY = ent.y;
+          if (ent.kind === "heart") {
+            drawY = ent.y + Math.sin(ent.bobPhase) * 3.5;
+            ctx.strokeStyle = "#6E6E6E";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.ellipse(ent.x + 10, drawY + 18, 11, 3, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = "#262626";
+            ctx.font = "bold 16px monospace";
+            ctx.textAlign = "center";
+            ctx.fillText("♥", ent.x + 10, drawY + 12);
+
+            ctx.font = "bold 10px monospace";
+            ctx.fillText("+1 ♥", ent.x + 10, drawY - 4);
+          } else if (ent.kind === "passenger") {
+            drawY = ent.y + Math.sin(ent.bobPhase) * 3.5;
+            ctx.strokeStyle = "#6E6E6E";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.ellipse(ent.x + 12, drawY + 18, 13, 3.5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            if (ent.golden) {
+              ctx.save();
+              ctx.strokeStyle = "#262626";
+              ctx.lineWidth = 1.5;
+              ctx.strokeRect(ent.x - 3, drawY - 3, 28, 24);
+              ctx.restore();
+            }
+            const m = SPRITES[ent.typeKey];
+            drawPixelMatrix(ctx, m, ent.x, drawY, ent.golden ? 2.8 : 2.5, false);
+
+            ctx.fillStyle = "#262626";
+            ctx.font = "bold 11px monospace";
+            ctx.textAlign = "center";
+            ctx.fillText(ent.golden ? `★+${ent.points}` : `+${ent.points}`, ent.x + 12, drawY - 4);
+          } else if (ent.kind === "rock") {
+            drawPixelMatrix(ctx, SPRITES.rock, ent.x, drawY, 3, false);
+          } else if (ent.kind === "vulture") {
+            drawPixelMatrix(ctx, SPRITES.vulture, ent.x, drawY, 2.6, false);
+          } else if (ent.kind === "crocodile") {
+            drawPixelMatrix(ctx, SPRITES.crocodile, ent.x, drawY, 2.6, false);
+          } else if (ent.kind === "snake") {
+            drawPixelMatrix(ctx, SPRITES.snake, ent.x, drawY, 2.5, false);
+          } else if (ent.kind === "shark") {
+            drawPixelMatrix(ctx, SPRITES.shark, ent.x, drawY, 2.6, false);
+          }
+        }
+
+        const capyMatrix = SPRITES.capybara;
+        const px = 3;
+        const capyDrawX = Math.round(state.capy.x - (capyMatrix[0].length * px) / 2);
+        const capyDrawY = Math.round(state.capy.y - (capyMatrix.length * px) / 2);
+        const hitFlash = state.invulnTimer > 0 && Math.floor(state.invulnTimer * 16) % 2 === 0;
+        ctx.save();
+        if (hitFlash) {
+          ctx.globalAlpha = 0.55;
+        }
+        drawPixelMatrix(ctx, capyMatrix, capyDrawX, capyDrawY, px, false);
+        ctx.restore();
+
+        if (!state.capy.jumping) {
+          ctx.strokeStyle = "#262626";
+          ctx.lineWidth = 1.5;
+          const rippleOffset = Math.sin(state.wavePhase * 2) * 3;
+          ctx.beginPath();
+          ctx.moveTo(capyDrawX - 10, capyDrawY + 16 + rippleOffset);
+          ctx.lineTo(capyDrawX - 2, capyDrawY + 16 + rippleOffset);
+          ctx.moveTo(capyDrawX - 14, capyDrawY + 21 - rippleOffset);
+          ctx.lineTo(capyDrawX - 4, capyDrawY + 21 - rippleOffset);
+          ctx.stroke();
+        }
+
+        if (state.mode === "bank_reached") {
+          const isFinalLevel = !state.endlessMode && state.level >= 10;
+          if (isFinalLevel) {
+            drawPixelMatrix(ctx, SPRITES.watermelon, capyDrawX - 10, capyDrawY + capyMatrix.length * px - 2, 3, false);
+          }
+          const trophyBob = Math.sin(state.bankWinTimer * 6) * 2.5;
+          const tx = capyDrawX + capyMatrix[0].length * px + 4;
+          const ty = capyDrawY - 10 + trophyBob;
+          drawPixelMatrix(ctx, SPRITES.trophy, tx, ty, 2.4, false);
+          ctx.fillStyle = "#262626";
+          ctx.font = "bold 10px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(isFinalLevel ? "PRIZE!" : "WIN!", tx + 14, ty - 4);
+        }
+
+        // Passengers riding on top of the capybara's back (collect all, show max 3 on top with hop-on animation)
+        const totalCollected = state.capy.riders.length;
+        const topRiders = state.capy.riders.slice(-3);
+
+        ctx.save();
+        for (let sIdx = 0; sIdx < topRiders.length; sIdx++) {
+          const rider = topRiders[sIdx];
+          const rm = SPRITES[rider.typeKey];
+          if (!rm) continue;
+          const isNewest = (sIdx === topRiders.length - 1) && state.topPassengerAnims.length > 0;
+          const latestAnim = isNewest ? state.topPassengerAnims[state.topPassengerAnims.length - 1] : null;
+          const popScale = latestAnim ? 1 + Math.sin(Math.min(1, latestAnim.progress) * Math.PI) * 0.42 : 1;
+          const bounceY = latestAnim ? -Math.sin(Math.min(1, latestAnim.progress) * Math.PI) * 6 : 0;
+          const pxSize = 2.0 * popScale;
+          const rx = capyDrawX + 5 + sIdx * 13;
+          const ry = capyDrawY - 12 - (sIdx % 2) * 2 + bounceY;
+          drawPixelMatrix(ctx, rm, rx, ry, pxSize, false);
+        }
+
+        if (totalCollected > 3) {
+          ctx.fillStyle = "#262626";
+          ctx.font = "bold 10px monospace";
+          ctx.textAlign = "left";
+          ctx.fillText(`+${totalCollected - 3}`, capyDrawX + 46, capyDrawY - 7);
+        }
+
+        // Hop-on animation from river pickup spot onto top of capybara's back
+        for (let aIdx = 0; aIdx < state.topPassengerAnims.length; aIdx++) {
+          const anim = state.topPassengerAnims[aIdx];
+          const t = Math.min(1, anim.progress);
+          const ease = 1 - Math.pow(1 - t, 3);
+          const targetSlot = Math.min(2, Math.max(0, topRiders.length - 1));
+          const tx = capyDrawX + 5 + targetSlot * 13;
+          const ty = capyDrawY - 12 - (targetSlot % 2) * 2;
+          const arcLift = Math.sin(t * Math.PI) * 24;
+          const curX = anim.fromX + (tx - anim.fromX) * ease;
+          const curY = anim.fromY + (ty - anim.fromY) * ease - arcLift;
+          const m = SPRITES[anim.typeKey];
+          if (m) {
+            ctx.globalAlpha = Math.max(0.2, 1 - t * 0.55);
+            drawPixelMatrix(ctx, m, curX, curY, 2.2, false);
+            ctx.globalAlpha = 1;
+          }
+        }
+        ctx.restore();
+
+        for (const p of state.particles) {
+          ctx.globalAlpha = Math.max(0, Math.min(1, p.life / 0.85));
+          ctx.fillStyle = "#262626";
+          ctx.font = "bold 12px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(p.text, p.x, p.y);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      function openBankWinPopup() {
+        if (state.bankPopupShown) return;
+        state.bankPopupShown = true;
+        const isFinalLevel = !state.endlessMode && state.level >= 10;
+        const nextLvl = state.endlessMode ? state.level + 1 : Math.min(10, state.level + 1);
+        if (prizePixelCanvas) {
+          prizePixelCanvas.style.display = isFinalLevel ? "block" : "none";
+          if (isFinalLevel) {
+            const pc = prizePixelCanvas.getContext("2d");
+            pc.clearRect(0, 0, prizePixelCanvas.width, prizePixelCanvas.height);
+            const wm = SPRITES.watermelon;
+            const cp = SPRITES.capybara;
+            const tr = SPRITES.trophy;
+            const wmX = 26;
+            const wmY = 54;
+            drawPixelMatrix(pc, wm, wmX, wmY, 3, false);
+            drawPixelMatrix(pc, cp, wmX + 12, wmY - 24, 3, false);
+            drawPixelMatrix(pc, tr, wmX + 62, wmY - 26, 2.6, false);
+          }
+        }
+        if (levelwonTitle) {
+          levelwonTitle.textContent = isFinalLevel
+            ? "ULTIMATE PRIZE UNLOCKED!"
+            : `LEVEL ${state.level} WON!`;
+        }
+        if (levelwonSummary) {
+          if (isFinalLevel) {
+            levelwonSummary.innerHTML = `
+              <div>Capybara is sitting on a <strong>Watermelon</strong> holding the <strong>Trophy</strong>!</div>
+              <div>Final Level Score: <strong>${state.collectedPoints} / ${state.minQuota}</strong></div>
+              <div>Click below to play again from <strong>Level 1</strong>.</div>
+            `;
+          } else {
+            levelwonSummary.innerHTML = `
+              <div>Capybara reached the <strong>Jungle Bank</strong> with the Trophy!</div>
+              <div>Points Earned: <strong>${state.collectedPoints} / ${state.minQuota}</strong></div>
+              <div>Click to enter <strong>Level ${nextLvl}</strong>.</div>
+            `;
+          }
+        }
+        if (btnNextLevelPopup) {
+          btnNextLevelPopup.textContent = isFinalLevel
+            ? "PLAY AGAIN (LEVEL 1) →"
+            : `ENTER LEVEL ${nextLvl} →`;
+        }
+        if (levelwonOverlay) {
+          levelwonOverlay.classList.add("show");
+        }
+      }
+
+      function enterNextLevelFromPopup() {
+        if (levelwonOverlay) levelwonOverlay.classList.remove("show");
+        state.mode = "playing";
+        if (!state.endlessMode && state.level >= 10) {
+          setupLevel(1, true);
+        } else {
+          advanceLevel();
+        }
+      }
+
+      function startNewGame() {
+        syncPlayerNameFromInput();
+        if (appRoot) appRoot.classList.add("gaming-active");
+        resizeCanvas();
+        landingOverlay.style.display = "none";
+        gameoverOverlay.classList.remove("show");
+        state.mode = "playing";
+        setupLevel(1, true);
+        playTone(523, 0.09, "square", 0.05);
+      }
+
+      btnStart.addEventListener("click", startNewGame);
+      btnRestart.addEventListener("click", startNewGame);
+      if (btnNextLevelPopup) {
+        btnNextLevelPopup.addEventListener("click", (e) => {
+          e.stopPropagation();
+          enterNextLevelFromPopup();
+        });
+      }
+      if (levelwonOverlay) {
+        levelwonOverlay.addEventListener("click", () => {
+          enterNextLevelFromPopup();
+        });
+        const wonCard = levelwonOverlay.querySelector(".levelwon-card");
+        if (wonCard) {
+          wonCard.addEventListener("click", (e) => {
+            if (e.target === btnNextLevelPopup) return;
+            e.stopPropagation();
+            enterNextLevelFromPopup();
+          });
+        }
+      }
+
+      btnRules.addEventListener("click", () => {
+        if (appRoot) appRoot.classList.remove("gaming-active");
+        setDiving(false);
+        if (landPlayerName) {
+          landPlayerName.value = state.playerName || "";
+        }
+        updateHud();
+        state.mode = "landing";
+        landingOverlay.style.display = "flex";
+        resizeCanvas();
+      });
+
+      if (landPlayerName) {
+        landPlayerName.value = state.playerName || "";
+        landPlayerName.addEventListener("input", () => {
+          state.playerName = landPlayerName.value.slice(0, 28);
+          savePlayerName(state.playerName);
+          updateHud();
+        });
+        landPlayerName.addEventListener("keydown", (e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") {
+            e.preventDefault();
+            startNewGame();
+          }
+        });
+      }
+
+      btnSound.addEventListener("click", () => {
+        sfxEnabled = !sfxEnabled;
+        btnSound.textContent = sfxEnabled ? "SFX: ON" : "SFX: OFF";
+      });
+
+      btnAdmin.addEventListener("click", () => {
+        if (!adminUnlocked) return;
+        const willOpen = !adminPanel.classList.contains("open");
+        if (willOpen) {
+          buildShareLinks();
+          syncAdminInputsToConfig(state.level);
+        }
+        adminPanel.classList.toggle("open", willOpen);
+        btnAdmin.classList.toggle("active", willOpen);
+      });
+
+      admLock.addEventListener("click", () => {
+        hideAdminAccess();
+      });
+
+      creditFooter.addEventListener("click", handleSecretAdminTap);
+
+      admCfgLevel.addEventListener("change", () => {
+        const targetLvl = parseInt(admCfgLevel.value, 10);
+        syncAdminInputsToConfig(targetLvl);
+      });
+
+      admDiff.addEventListener("change", () => {
+        const targetLvl = parseInt(admCfgLevel.value, 10);
+        const cfg = getLevelCfg(targetLvl);
+        cfg.difficulty = admDiff.value;
+        const preset = DIFFICULTY_PRESETS[cfg.difficulty] || DIFFICULTY_PRESETS.normal;
+        valDiff.textContent = preset.label;
+        saveLevelConfigs();
+      });
+
+      admQuota.addEventListener("keydown", (e) => e.stopPropagation());
+      admQuota.addEventListener("input", () => {
+        const targetLvl = parseInt(admCfgLevel.value, 10);
+        const cfg = getLevelCfg(targetLvl);
+        const rawVal = admQuota.value.trim();
+        if (rawVal === "") {
+          valQuota.textContent = "ANY PTS";
+          return;
+        }
+        const pts = Math.max(1, parseInt(rawVal, 10) || 1);
+        cfg.customWinPoints = pts;
+        valQuota.textContent = `${pts} PTS`;
+        saveLevelConfigs();
+        if (targetLvl === state.level) {
+          recalculateQuotaForLevel(state.level);
+          updateHud();
+        }
+      });
+
+      admSpeed.addEventListener("input", () => {
+        const targetLvl = parseInt(admCfgLevel.value, 10);
+        const cfg = getLevelCfg(targetLvl);
+        cfg.speedMult = parseFloat(admSpeed.value);
+        valSpeed.textContent = `${cfg.speedMult.toFixed(1)}x`;
+        saveLevelConfigs();
+      });
+
+      admPassengers.addEventListener("input", () => {
+        const targetLvl = parseInt(admCfgLevel.value, 10);
+        const cfg = getLevelCfg(targetLvl);
+        const count = parseInt(admPassengers.value, 10);
+        cfg.passengerTarget = count;
+        valPassengers.textContent = String(count);
+        saveLevelConfigs();
+        if (targetLvl === state.level) {
+          state.queuedPassengersToAdd = count;
+          state.levelLength = 2500 + (state.level - 1) * 450 + Math.max(0, count - 8) * 120;
+          recalculateQuotaForLevel(state.level);
+          updateHud();
+        }
+      });
+
+      admAddNow.addEventListener("click", () => {
+        const targetLvl = parseInt(admCfgLevel.value, 10);
+        const cfg = getLevelCfg(targetLvl);
+        const addCount = Math.max(1, parseInt(admPassengers.value, 10) || 1);
+        if (targetLvl === state.level && state.mode === "playing") {
+          for (let i = 0; i < addCount; i++) {
+            spawnPassenger(viewW + 50 + i * 70, true);
+          }
+          state.levelLength += addCount * 110;
+          recalculateQuotaForLevel(state.level);
+          updateHud();
+          showTempBanner(`+${addCount} PASSENGERS ADDED TO LVL ${state.level}`);
+        } else {
+          cfg.passengerTarget = Math.min(25, cfg.passengerTarget + addCount);
+          admPassengers.value = String(cfg.passengerTarget);
+          valPassengers.textContent = String(cfg.passengerTarget);
+          showTempBanner(`LVL ${targetLvl} PASSENGERS SET TO ${cfg.passengerTarget}`);
+        }
+      });
+
+      admLevel.addEventListener("input", () => {
+        const lvl = parseInt(admLevel.value, 10);
+        valLevel.textContent = String(lvl);
+        admCfgLevel.value = String(lvl);
+        syncAdminInputsToConfig(lvl);
+        if (state.mode === "playing") {
+          setupLevel(lvl, true);
+        } else {
+          state.level = lvl;
+          updateHud();
+        }
+      });
+
+      admInvincible.addEventListener("click", () => {
+        state.invincible = !state.invincible;
+        admInvincible.textContent = state.invincible ? "GOD: ON" : "GOD: OFF";
+        saveAdminFlags(state.endlessMode, state.invincible);
+      });
+
+      admNextLvl.addEventListener("click", () => {
+        if (state.mode === "playing") {
+          advanceLevel();
+        } else {
+          state.level = Math.min(10, state.level + 1);
+          syncAdminInputsToConfig(state.level);
+          updateHud();
+        }
+      });
+
+      admPredatorGrid.addEventListener("click", (e) => {
+        const chip = e.target.closest(".predator-chip");
+        if (!chip || chip.disabled) return;
+        const key = chip.getAttribute("data-pred");
+        if (!key) return;
+        const targetLvl = parseInt(admCfgLevel.value, 10);
+        const cfg = getLevelCfg(targetLvl);
+        const allowed = getAllowedPredatorsForLevel(targetLvl);
+        if (!allowed.includes(key)) return;
+
+        const current = normalizeLevelPredators(targetLvl, cfg.predators);
+        if (current.includes(key)) {
+          if (current.length > 1) {
+            cfg.predators = current.filter((p) => p !== key);
+          } else {
+            showTempBanner("KEEP AT LEAST 1 OBSTACLE");
+            return;
+          }
+        } else {
+          cfg.predators = [...current, key];
+        }
+        saveLevelConfigs();
+        syncPredatorPickerUI(targetLvl);
+      });
+
+      admResetCfg.addEventListener("click", () => {
+        const targetLvl = parseInt(admCfgLevel.value, 10);
+        levelConfigs[targetLvl] = createDefaultLevelConfig(targetLvl);
+        saveLevelConfigs();
+        state.invincible = false;
+        admInvincible.textContent = "GOD: OFF";
+        saveAdminFlags(state.endlessMode, state.invincible);
+        syncAdminInputsToConfig(targetLvl);
+        if (targetLvl === state.level && state.mode === "playing") {
+          setupLevel(targetLvl, true);
+        }
+      });
+
+      if (admDoneBtn) {
+        admDoneBtn.addEventListener("click", () => {
+          const targetLvl = parseInt(admCfgLevel.value, 10);
+          const cfg = getLevelCfg(targetLvl);
+          cfg.difficulty = admDiff.value;
+          const donePts = parseInt(admQuota.value, 10);
+          if (Number.isFinite(donePts) && donePts >= 1) {
+            cfg.customWinPoints = donePts;
+          }
+          cfg.speedMult = parseFloat(admSpeed.value);
+          cfg.passengerTarget = parseInt(admPassengers.value, 10);
+          cfg.predators = normalizeLevelPredators(targetLvl, cfg.predators);
+          saveLevelConfigs();
+          saveAdminFlags(state.endlessMode, state.invincible);
+          if (targetLvl === state.level) {
+            recalculateQuotaForLevel(state.level);
+            updateHud();
+          }
+          adminPanel.classList.remove("open");
+          btnAdmin.classList.remove("active");
+          showTempBanner("ADMIN CHANGES APPLIED");
+        });
+      }
+
+      function bindJumpButton(el) {
+        let touchTriggeredAt = 0;
+        el.addEventListener("touchstart", (e) => {
+          e.preventDefault();
+          touchTriggeredAt = Date.now();
+          el.classList.add("pressed");
+          triggerJump();
+        }, { passive: false });
+        el.addEventListener("touchend", (e) => {
+          e.preventDefault();
+          el.classList.remove("pressed");
+        }, { passive: false });
+        el.addEventListener("pointerdown", (e) => {
+          if (Date.now() - touchTriggeredAt < 350) return;
+          e.preventDefault();
+          el.classList.add("pressed");
+          triggerJump();
+        });
+        el.addEventListener("pointerup", () => el.classList.remove("pressed"));
+        el.addEventListener("pointercancel", () => el.classList.remove("pressed"));
+        el.addEventListener("click", (e) => {
+          if (Date.now() - touchTriggeredAt < 350) return;
+          e.preventDefault();
+          triggerJump();
+        });
+      }
+
+      function bindDiveButton(el) {
+        let touchTriggeredAt = 0;
+        el.addEventListener("touchstart", (e) => {
+          e.preventDefault();
+          touchTriggeredAt = Date.now();
+          setDiving(true);
+        }, { passive: false });
+        el.addEventListener("touchend", (e) => {
+          e.preventDefault();
+          setDiving(false);
+        }, { passive: false });
+        el.addEventListener("pointerdown", (e) => {
+          if (Date.now() - touchTriggeredAt < 350) return;
+          e.preventDefault();
+          setDiving(true);
+        });
+        el.addEventListener("pointerup", () => {
+          if (Date.now() - touchTriggeredAt < 350) return;
+          setDiving(false);
+        });
+        el.addEventListener("pointercancel", () => setDiving(false));
+        el.addEventListener("click", (e) => {
+          if (Date.now() - touchTriggeredAt < 350) return;
+          e.preventDefault();
+          state.diveHeld = !state.diveHeld;
+          btnDive.classList.toggle("pressed", state.diveHeld);
+        });
+      }
+
+      bindJumpButton(btnJump);
+      bindDiveButton(btnDive);
+
+      function handleRiverTap(clientY) {
+        if (state.mode !== "playing") return;
+        const rect = canvas.getBoundingClientRect();
+        const tapY = clientY - rect.top;
+        if (tapY > waterY + 26) {
+          triggerSwimPulse();
+          setDiving(true);
+          setTimeout(() => setDiving(false), 450);
+        } else {
+          triggerJump();
+        }
+      }
+
+      let canvasTouchAt = 0;
+      canvas.addEventListener("touchstart", (e) => {
+        if (state.mode !== "playing") return;
+        e.preventDefault();
+        canvasTouchAt = Date.now();
+        const t = e.touches[0];
+        if (t) handleRiverTap(t.clientY);
+      }, { passive: false });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (Date.now() - canvasTouchAt < 350) return;
+        handleRiverTap(e.clientY);
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "ArrowUp" || e.code === "Space" || e.code === "KeyW") {
+          if (state.mode === "gameover") {
+            e.preventDefault();
+            startNewGame();
+            return;
+          }
+          e.preventDefault();
+          btnJump.classList.add("pressed");
+          triggerJump();
+        } else if (e.code === "ArrowDown" || e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "KeyS") {
+          e.preventDefault();
+          setDiving(true);
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        if (e.code === "ArrowUp" || e.code === "Space" || e.code === "KeyW") {
+          btnJump.classList.remove("pressed");
+        } else if (e.code === "ArrowDown" || e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "KeyS") {
+          setDiving(false);
+        }
+      });
+
+      function copyLinkInput(inputEl, label) {
+        if (!inputEl || !inputEl.value) return;
+        const val = inputEl.value;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(val).catch(() => {});
+        }
+        try {
+          inputEl.focus();
+          inputEl.select();
+        } catch (_) {}
+        showTempBanner(`${label} COPIED`);
+      }
+
+      if (btnCopyUserLink) {
+        btnCopyUserLink.addEventListener("click", () => copyLinkInput(admUserLink, "USER LINK"));
+      }
+      if (btnCopyAdminLink) {
+        btnCopyAdminLink.addEventListener("click", () => copyLinkInput(admAdminLink, "ADMIN LINK"));
+      }
+
+      if (admEndless) {
+        admEndless.addEventListener("click", () => {
+          state.endlessMode = !state.endlessMode;
+          admEndless.textContent = state.endlessMode ? "ENDLESS: ON" : "ENDLESS: OFF";
+          saveAdminFlags(state.endlessMode, state.invincible);
+          showTempBanner(state.endlessMode ? "NEVER-ENDING LEVELS: ON" : "10-LEVEL CAP: ON");
+        });
+      }
+
+      // Init
+      if (admEndless) {
+        admEndless.textContent = state.endlessMode ? "ENDLESS: ON" : "ENDLESS: OFF";
+      }
+      if (admInvincible) {
+        admInvincible.textContent = state.invincible ? "GOD: ON" : "GOD: OFF";
+      }
+      initAdminAccess();
+      resizeCanvas();
+      renderLandingIcons();
+      renderPredatorIcons();
+      setupLevel(1, true);
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
