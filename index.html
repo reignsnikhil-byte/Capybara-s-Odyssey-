@@ -799,6 +799,7 @@
         <button id="adm-endless" class="small-btn" type="button">ENDLESS: ON</button>
         <button id="adm-next-lvl" class="small-btn" type="button">NEXT LVL</button>
         <button id="adm-reset-cfg" class="small-btn" type="button">RESET LVL</button>
+        <button id="adm-done-btn" class="small-btn" type="button">DONE</button>
       </div>
 
       <div class="admin-row" style="margin-top:10px;border-top:1.5px solid var(--line);padding-top:8px;">
@@ -886,6 +887,7 @@
       const admInvincible = document.getElementById("adm-invincible");
       const admNextLvl = document.getElementById("adm-next-lvl");
       const admResetCfg = document.getElementById("adm-reset-cfg");
+      const admDoneBtn = document.getElementById("adm-done-btn");
       const valCfgLvl = document.getElementById("val-cfg-lvl");
       const valDiff = document.getElementById("val-diff");
       const valQuota = document.getElementById("val-quota");
@@ -1923,6 +1925,7 @@
         if (willOpen) {
           buildShareLinks();
           syncAdminInputsToConfig(state.level);
+          renderFeedbackInbox();
         }
         adminPanel.classList.toggle("open", willOpen);
         btnAdmin.classList.toggle("active", willOpen);
@@ -2062,6 +2065,26 @@
           setupLevel(targetLvl, true);
         }
       });
+
+      if (admDoneBtn) {
+        admDoneBtn.addEventListener("click", () => {
+          const targetLvl = parseInt(admCfgLevel.value, 10);
+          const cfg = getLevelCfg(targetLvl);
+          cfg.difficulty = admDiff.value;
+          cfg.quotaPct = parseInt(admQuota.value, 10);
+          cfg.speedMult = parseFloat(admSpeed.value);
+          cfg.passengerTarget = parseInt(admPassengers.value, 10);
+          cfg.predators = normalizeLevelPredators(targetLvl, cfg.predators);
+          if (targetLvl === state.level) {
+            recalculateQuotaForLevel(state.level);
+            updateHud();
+          }
+          renderFeedbackInbox();
+          adminPanel.classList.remove("open");
+          btnAdmin.classList.remove("active");
+          showTempBanner("ADMIN CHANGES APPLIED");
+        });
+      }
 
       function bindJumpButton(el) {
         let touchTriggeredAt = 0;
