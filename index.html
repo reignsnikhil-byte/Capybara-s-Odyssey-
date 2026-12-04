@@ -258,6 +258,51 @@
       font-weight: 700;
     }
 
+    .player-name-box {
+      border: 1.5px solid var(--line);
+      background: var(--bg);
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .player-name-box label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    #land-player-name {
+      width: 100%;
+      height: 34px;
+      padding: 4px 8px;
+      border: 1.5px solid var(--line);
+      background: var(--panel);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      user-select: text;
+      -webkit-user-select: text;
+      touch-action: manipulation;
+    }
+
+    #land-player-name::placeholder {
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    #hud-player-name {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
     .player-stats-strip {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -610,6 +655,7 @@
     <!-- Top Minimalist HUD -->
     <header id="hud">
       <div class="hud-main">
+        <div id="hud-player-name">PLAYER: GUEST</div>
         <div class="hud-group">
           <span id="hud-lvl">LVL 1</span>
           <span id="hud-pts">PTS 0/0</span>
@@ -638,6 +684,17 @@
           <div class="title-row">
             <h1 id="landing-title" class="game-title">Capybara’s Odyssey</h1>
             <span class="creator-tag">Created by Nikhil</span>
+          </div>
+
+          <div class="player-name-box">
+            <label for="land-player-name">Your Name</label>
+            <input
+              id="land-player-name"
+              type="text"
+              maxlength="28"
+              placeholder="Enter your name..."
+              autocomplete="name"
+            />
           </div>
 
           <div class="player-stats-strip" aria-label="Player Progress">
@@ -817,7 +874,10 @@
       </div>
 
       <div id="adm-feedback-box" class="admin-row" style="margin-top:10px;border-top:1.5px solid var(--line);padding-top:8px;">
-        <label><span>User Feedback Inbox</span><span id="adm-fb-count">0</span></label>
+        <label style="align-items:center;">
+          <span>User Feedback Inbox (<span id="adm-fb-count">0</span>)</span>
+          <button id="adm-clear-fb" class="small-btn" type="button" style="flex:0;padding:2px 6px;font-size:10px;">CLEAR</button>
+        </label>
         <div id="adm-fb-list" style="max-height:110px;overflow-y:auto;border:1px solid var(--line);padding:6px;background:var(--bg);font-size:11px;line-height:1.45;">
           No feedback received yet.
         </div>
@@ -841,10 +901,12 @@
       const wrap = document.getElementById("game-wrap");
 
       // HUD, landing & overlay elements
+      const hudPlayerName = document.getElementById("hud-player-name");
       const hudLvl = document.getElementById("hud-lvl");
       const hudPts = document.getElementById("hud-pts");
       const hudHi = document.getElementById("hud-hi");
       const hudHearts = document.getElementById("hud-hearts");
+      const landPlayerName = document.getElementById("land-player-name");
       const landLvl = document.getElementById("land-lvl");
       const landHi = document.getElementById("land-hi");
       const btnSound = document.getElementById("btn-sound");
@@ -873,6 +935,7 @@
       const btnCopyAdminLink = document.getElementById("btn-copy-admin-link");
       const admFbCount = document.getElementById("adm-fb-count");
       const admFbList = document.getElementById("adm-fb-list");
+      const admClearFb = document.getElementById("adm-clear-fb");
 
       // Admin controls
       const admCfgLevel = document.getElementById("adm-cfg-level");
@@ -896,6 +959,7 @@
       const valLevel = document.getElementById("val-level");
 
       const HI_SCORE_KEY = "capy_odyssey_hi_score_v1";
+      const PLAYER_NAME_KEY = "capy_odyssey_player_name_v1";
       const ADMIN_KEY = "capy_nikhil_admin_v1";
       const FEEDBACK_KEY = "capy_nikhil_feedback_v1";
       const FEEDBACK_SEEN_KEY = "capy_nikhil_feedback_seen_v1";
@@ -1067,8 +1131,37 @@
         { key: "hedgehog", label: "Hedgehog", min: 25, max: 45 }
       ];
 
+      function loadSavedPlayerName() {
+        try {
+          const saved = (localStorage.getItem(PLAYER_NAME_KEY) || "").trim();
+          return saved.slice(0, 28);
+        } catch (_) {
+          return "";
+        }
+      }
+
+      function savePlayerName(name) {
+        try {
+          localStorage.setItem(PLAYER_NAME_KEY, (name || "").trim().slice(0, 28));
+        } catch (_) {}
+      }
+
+      function getActivePlayerName() {
+        const clean = (state.playerName || "").trim();
+        return clean || "Guest";
+      }
+
+      function syncPlayerNameFromInput() {
+        if (!landPlayerName) return;
+        const clean = landPlayerName.value.trim().slice(0, 28);
+        state.playerName = clean;
+        savePlayerName(clean);
+        updateHud();
+      }
+
       const state = {
         mode: "landing", // "landing" | "playing" | "gameover"
+        playerName: loadSavedPlayerName(),
         level: 1,
         highScore: loadSavedHiScore(),
         spawnedTotalPoints: 0,
@@ -1545,6 +1638,9 @@
           state.highScore = state.collectedPoints;
           saveHiScore(state.highScore);
         }
+        if (hudPlayerName) {
+          hudPlayerName.textContent = `PLAYER: ${getActivePlayerName().toUpperCase()}`;
+        }
         hudLvl.textContent = `LVL ${state.level}`;
         hudPts.textContent = `PTS ${state.collectedPoints}/${state.minQuota}`;
         hudHi.textContent = `HI ${state.highScore}`;
@@ -1897,6 +1993,7 @@
       }
 
       function startNewGame() {
+        syncPlayerNameFromInput();
         resizeCanvas();
         landingOverlay.style.display = "none";
         gameoverOverlay.classList.remove("show");
@@ -1909,10 +2006,29 @@
       btnRestart.addEventListener("click", startNewGame);
 
       btnRules.addEventListener("click", () => {
+        if (landPlayerName) {
+          landPlayerName.value = state.playerName || "";
+        }
         updateHud();
         state.mode = "landing";
         landingOverlay.style.display = "flex";
       });
+
+      if (landPlayerName) {
+        landPlayerName.value = state.playerName || "";
+        landPlayerName.addEventListener("input", () => {
+          state.playerName = landPlayerName.value.slice(0, 28);
+          savePlayerName(state.playerName);
+          updateHud();
+        });
+        landPlayerName.addEventListener("keydown", (e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") {
+            e.preventDefault();
+            startNewGame();
+          }
+        });
+      }
 
       btnSound.addEventListener("click", () => {
         sfxEnabled = !sfxEnabled;
@@ -2233,7 +2349,18 @@
         if (admNotifBadge) {
           admNotifBadge.textContent = String(unread);
         }
-        if (admNotifIcon) {
+        if (admClearFb) {
+        admClearFb.addEventListener("click", () => {
+          try {
+            localStorage.removeItem(FEEDBACK_KEY);
+            localStorage.setItem(FEEDBACK_SEEN_KEY, "0");
+          } catch (_) {}
+          renderFeedbackInbox();
+          showTempBanner("FEEDBACK CLEARED");
+        });
+      }
+
+      if (admNotifIcon) {
           admNotifIcon.classList.toggle("has-unread", unread > 0);
         }
       }
@@ -2248,7 +2375,10 @@
           return;
         }
         admFbList.innerHTML = items
-          .map((it) => `<div style="margin-bottom:5px;border-bottom:1px dashed #BDBDBD;padding-bottom:4px;"><strong>[LVL ${it.level}]</strong> ${escapeHtml(it.text)}</div>`)
+          .map((it) => {
+            const sender = escapeHtml((it.playerName || "Guest").trim() || "Guest");
+            return `<div style="margin-bottom:5px;border-bottom:1px dashed #BDBDBD;padding-bottom:4px;"><strong>${sender}</strong> <strong>[LVL ${it.level}]</strong>: ${escapeHtml(it.text)}</div>`;
+          })
           .join("");
       }
 
@@ -2298,8 +2428,10 @@
           showTempBanner("TYPE FEEDBACK FIRST");
           return;
         }
+        syncPlayerNameFromInput();
         const items = loadFeedbackItems();
         items.unshift({
+          playerName: getActivePlayerName(),
           text,
           level: state.level,
           at: new Date().toISOString()
